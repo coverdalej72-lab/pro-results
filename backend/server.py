@@ -357,7 +357,7 @@ async def compute_results(batch, farm):
         wl = sorted([l for l in shed_logs if l.get("weight")], key=lambda l: l["date"])
         sheds.append({
             "label": s["label"], "placed": placed, "morts": dead, "caught": birds, "total_kg": round(kg, 1),
-            "remaining": (placed - dead - birds) if placed else None,
+            "remaining": max(placed - dead - birds, 0) if placed else None,
             "avg_weight": round(avg_wt, 3) if avg_wt else None,
             "avg_estimate": round(avg_est, 3) if avg_est else None,
             "est_diff": round(avg_wt - avg_est, 3) if (avg_wt and avg_est) else None,
@@ -425,7 +425,7 @@ async def compute_results(batch, farm):
         "batch": batch, "farm": farm, "sheds": sheds,
         "totals": {
             "placed": placed, "morts": dead, "caught": caught, "total_kg": round(kg, 1),
-            "remaining": (placed - dead - caught) if placed else None, "feed_delivered": round(feed_in, 1),
+            "remaining": max(placed - dead - caught, 0) if placed else None, "feed_delivered": round(feed_in, 1),
             "closing_feed_kg": batch.get("closing_feed_kg") or 0, "feed_used": round(feed_used, 1),
             "avg_weight": r(avg_wt), "avg_estimate": r(avg_est),
             "est_diff": r(avg_wt - avg_est) if (avg_wt and avg_est) else None,

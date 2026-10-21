@@ -1,0 +1,21 @@
+{
+  "summary": "Recreated the Baiada DOUBLE B POOL batch 2601 settlement sheet with a TEST_ user: 1 shed with 526815 placed on 2026-03-20; catches of 284561 birds at 33d on 2026-04-22 and 225983 birds at 52d on 2026-05-11 (510544 birds, 1567081 kg, bird-weighted age 41.41); 2385180 kg of feed; morts of 4868 at day 5 and 22023 at day 21 (26891 card morts). Every number matches the sheet in both the API and the UI: Ave L/WT 3.069, age 41.41, corrected age 33.04, settled morts 16,271 (3.09%), 7-day 0.924%, variance 10,620 (2.016%), FCR 1.522, CFCR 1.355. The farm dialog defaults are 2.45 / 0.27 / 0.074. Editing the farm to 3 / 0.3 / 0.08 in the UI gave corrected age 40.54 and CFCR 1.501, which match the hand calculation. Batches list, Dashboard (after closing the batch) and Analytics all render with the corrected age (33.0). There were no page errors. TEST data was cleaned up and the owner data was not touched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Batch Results shed table (active batch)", "issues": ["When card morts (26,891) are more than placed minus caught (16,271), the LEFT column shows -10,620 and liveability uses card morts (94.90%) until the shed is marked done or the batch is closed (then 96.91%). Consider clamping LEFT to 0 or labelling it as the variance."]},
+      {"screen": "Dashboard 'Bird weight by age' empty state", "issues": ["The empty-state text 'Import MTech flock cards to see weights' wraps one word per line in a narrow column."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_settlement_sheet.py", "/app/backend/tests/ui_settlement_setup.py", "/app/test_reports/pytest/pytest_settlement.xml"],
+  "action_items": ["Optional: clamp or relabel a negative 'Left' in the shed table when logged morts are higher than the settled shortfall", "Optional: fix the word-per-line wrapping of the weight chart empty state"],
+  "critical_code_review_comments": ["compute_results matches the sheet formulas: CFCR = FCR + (std - avgwt) * factor; corrected age = avg age - (avgwt - std) / gain; settled morts = placed - caught; variance = card morts - settled", "`farm.get('cfcr_factor') or 0.27` means a farm can never set a factor or growth of 0. Acceptable, but worth knowing.", "The 7-day mort count uses the log's age if present, otherwise the date minus the placement date (so a log on day 7 is included)."],
+  "updated_files": ["/app/backend/tests/test_settlement_sheet.py", "/app/backend/tests/ui_settlement_setup.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100%"},
+  "seed_data_creation": "TEST_ users and farms were created and then deleted",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `REACT_APP_BACKEND_URL=... pytest backend/tests/test_settlement_sheet.py` to regression-test the settlement sheet. ui_settlement_setup.py prints email, token, farm_id and batch_id for UI tests. The Dashboard 'Last batch' cards only show closed batches."
+}

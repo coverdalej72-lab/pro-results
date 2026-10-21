@@ -13,11 +13,11 @@ const merge = (rows, key, val) => {
   return Object.values(map).sort((a, b) => a.age - b.age);
 };
 
-const Box = ({ title, sub, children, testId }) => (
+const Box = ({ title, sub, children, testId, empty }) => (
   <div className="rounded-2xl border bg-white p-5 rise" data-testid={testId}>
     <div className="font-display font-bold text-lg text-[#0F2942]">{title}</div>
     {sub && <div className="text-xs text-slate-500 mb-3">{sub}</div>}
-    <div className="h-72"><ResponsiveContainer>{children}</ResponsiveContainer></div>
+    <div className="h-72">{empty ? <div className="h-full grid place-items-center text-sm text-slate-400 text-center px-4">{empty}</div> : <ResponsiveContainer>{children}</ResponsiveContainer>}</div>
   </div>
 );
 
@@ -51,8 +51,7 @@ export const OverlayCharts = ({ batchId }) => {
           {lines(rows)}
         </LineChart>
       </Box>
-      <Box title="Bird weight by age (kg)" sub="From MTech weigh days" testId="overlay-weight">
-        {weight.length ? (
+      <Box title="Bird weight by age (kg)" sub="From MTech weigh days" testId="overlay-weight" empty={weight.length ? null : "Import MTech flock cards to see weights"}>
           <LineChart data={weight}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis dataKey="age" fontSize={11} />
@@ -61,10 +60,8 @@ export const OverlayCharts = ({ batchId }) => {
             <Legend wrapperStyle={{ fontSize: 11 }} />
             {lines(rows)}
           </LineChart>
-        ) : <div className="h-full grid place-items-center text-sm text-slate-400">Import MTech flock cards to see weights</div>}
       </Box>
-      <Box title="FCR & CFCR by batch" sub={sub} testId="overlay-fcr">
-        {results.some((r) => r.FCR != null) ? (
+      <Box title="FCR & CFCR by batch" sub={sub} testId="overlay-fcr" empty={results.some((r) => r.FCR != null) ? null : "Add feed and catches to see FCR"}>
         <BarChart data={results}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis dataKey="name" fontSize={11} />
@@ -74,7 +71,6 @@ export const OverlayCharts = ({ batchId }) => {
           <Bar dataKey="FCR" fill="#D4AF37" radius={[6, 6, 0, 0]} />
           <Bar dataKey="CFCR" fill="#0F2942" radius={[6, 6, 0, 0]} />
         </BarChart>
-        ) : <div className="h-full grid place-items-center text-sm text-slate-400">Add feed and catches to see FCR</div>}
       </Box>
       <Box title="Avg weight & liveability by batch" sub={sub} testId="overlay-weight-liv">
         <LineChart data={results}>

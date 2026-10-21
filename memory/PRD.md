@@ -30,6 +30,8 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 - MTech PDF import (Flock Record Card -> placements, daily morts/culls, weights, inventory; Farm Feed Transactions -> deliveries per entity incl. transfers); re-import replaces
 - 12-month overlay analytics (mortality % by age, weight by age, FCR/CFCR, avg wt & liveability) on Home and batch Results; tested iteration_6
 
+- Baiada settlement formulas derived from user's 2601 sheet (all numbers match): CFCR = FCR + (2.45 − avg wt) × 0.27; Correct age = avg age − (avg wt − 2.45)/0.074; settled morts = placed − caught; variance = card morts − settled; 7-day mort %; Settlement summary card on Results (iteration_7)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve
