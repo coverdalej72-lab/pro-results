@@ -22,7 +22,16 @@ from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depend
 from mtech import parse_mtech
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+def iso_date(v):
+    if v in (None, ""):
+        return None
+    try:
+        return datetime.fromisoformat(str(v)[:10]).date().isoformat()
+    except ValueError:
+        raise ValueError("Date must be YYYY-MM-DD")
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -244,6 +253,14 @@ class BatchIn(BaseModel):
     placement_date: str
     sheds: List[BatchShedIn] = []
     closing_feed_kg: float = 0
+
+    @field_validator("placement_date")
+    @classmethod
+    def _pd(cls, v):
+        d = iso_date(v)
+        if not d:
+            raise ValueError("Placement date is required")
+        return d
     status: str = "active"
     notes: str = ""
 
@@ -306,8 +323,13 @@ async def own_farm(farm_id, user):
 
 async def own_batch(batch_id, user):
     b = await db.batches.find_one({"id": batch_id, "user_id": user["id"]}, {"_id": 0})
-    if not b:
-        raise HTTPException(404, "Batch not found")
+    return b
+
+
+async def live_batch(batch_id, user):
+    b = await own_batch(batch_id, user)
+    if b.get("summary"):
+        raise HTTPException(400, "This is an imported past result and can't take new records")
     return b
 
 
@@ -570,7 +592,7 @@ async def batch_results(batch_id: str, user=Depends(get_current_user)):
 # ---------------- Daily logs ----------------
 @api.post("/batches/{batch_id}/daily")
 async def save_daily(batch_id: str, body: DailyIn, user=Depends(get_current_user)):
-    await own_batch(batch_id, user)
+    await live_batch(batch_id, user)
     for e in body.entries:
         await db.daily_logs.update_one(
             {"batch_id": batch_id, "date": body.date, "shed": e.shed},
@@ -590,7 +612,7 @@ async def delete_daily(batch_id: str, date: str, user=Depends(get_current_user))
 # ---------------- Feed ----------------
 @api.post("/batches/{batch_id}/feed")
 async def add_feed(batch_id: str, body: FeedIn, user=Depends(get_current_user)):
-    await own_batch(batch_id, user)
+    await live_batch(batch_id, user)
     doc = {"id": new_id(), "batch_id": batch_id, "user_id": user["id"], **body.model_dump()}
     await db.feed_deliveries.insert_one(doc)
     doc.pop("_id", None)
@@ -682,15 +704,25 @@ class HistoryIn(BaseModel):
     farm_id: str
     name: str
     placement_date: str
-    placed: int
-    caught: int
-    total_kg: float
-    feed_used: float
-    avg_age: Optional[float] = None
+    placed: int = Field(gt=0)
+    caught: int = Field(gt=0)
+    total_kg: float = Field(gt=0)
+    feed_used: float = Field(gt=0)
+    avg_age: Optional[float] = Field(default=None, gt=0)
     first_catch: Optional[str] = None
     last_catch: Optional[str] = None
-    card_morts: Optional[int] = None
-    morts7_pct: Optional[float] = None
+    card_morts: Optional[int] = Field(default=None, ge=0)
+    morts7_pct: Optional[float] = Field(default=None, ge=0)
+
+    _dates = field_validator("placement_date", "first_catch", "last_catch")(lambda cls, v: iso_date(v))
+
+    @model_validator(mode="after")
+    def check_caught(self):
+        if not self.placement_date:
+            raise ValueError("Placed date is required")
+        if self.caught > self.placed:
+            raise ValueError("Birds settled can't be more than birds placed")
+        return self
 
 
 @api.post("/history/parse")
@@ -780,7 +812,7 @@ async def parse_ai(body: ParseAiIn, user=Depends(get_current_user)):
 
 @api.post("/batches/{batch_id}/catches")
 async def add_catches(batch_id: str, body: CatchBulkIn, user=Depends(get_current_user)):
-    await own_batch(batch_id, user)
+    await live_batch(batch_id, user)
     docs = [{"id": new_id(), "batch_id": batch_id, "user_id": user["id"], **r.model_dump(),
              "shed": norm_shed(r.shed), "created_at": now_iso()} for r in body.rows]
     if docs:
@@ -876,7 +908,10 @@ async def overlay(batch_id: Optional[str] = None, user=Depends(get_current_user)
         if not farm:
             continue
         res = await compute_results(b, farm)
-        start = datetime.fromisoformat(b["placement_date"]).date()
+        try:
+            start = datetime.fromisoformat(b["placement_date"]).date()
+        except (ValueError, TypeError):
+            continue
         placed = res["totals"]["placed"] or 0
         by_age, w_age = {}, {}
         for l in res["logs"]:

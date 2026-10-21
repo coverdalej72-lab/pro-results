@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Import Past Batches feature from end to end. Backend: 12/12 pytest pass. This covers auth guards, farm ownership 404, required-field 422, create, results that exactly match sheet 2601 (avg wt 3.069, FCR 1.522, CFCR 1.355, cAge 33.04, morts 16271/3.09%, variance 10620/2.016%), list, analytics/history, overlay inclusion, cross-user isolation, delete, Gemini parse of result_sheet_2601.png with every field correct, and a garbage file returning 422. UI: 'Add past result' opens the dialog. Save stays disabled until all required fields are filled. AI upload fills all 11 fields and selects the farm, and the sheet values show FCR 1.522, CFCR 1.355, Correct age 33.04. Saving closes the dialog and the row shows CLOSED 1.522/1.355/33.0. The history-batch-view settlement card shows every expected value and the overlay charts render. A manually entered batch saves correctly. Both past batches appear in the Analytics charts and in the dashboard overlay FCR & CFCR chart. Delete works. The dialog layout works on mobile. One real bug: the API accepts an invalid placement_date, which then makes /api/analytics/overlay return 500.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/history -> GET /api/analytics/overlay", "issue": "HistoryIn has no date validation. A batch saved with placement_date='garbage' (or an AI-returned non-ISO date such as '20/03/2026') is stored. 'garbage' >= cutoff is true when compared as strings, so the batch is included, and datetime.fromisoformat then fails at server.py overlay(). The dashboard and batch overlay charts return 500 for that user until the batch is deleted.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/history", "issue": "No numeric sanity checks: caught > placed, negative placed/kg, and feed_used=0 are all accepted (returns 200). This gives negative morts/variance or null FCR. Add Field(gt=0) and caught <= placed. Validate first_catch/last_catch as ISO dates too."},
+      {"endpoint": "POST /api/batches/{id}/daily|feed|catches", "issue": "Writes to imported (summary) batches are accepted but ignored by compute_results. Consider rejecting them with 400."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HistoryImport onFile", "issue": "setF(next) replaces the whole form, so values typed before uploading a sheet are lost (e.g. a typed name). If the AI returns a non-ISO date, the type=date input looks blank but state still holds the string, so Save is enabled and the bad date is posted (this triggers the overlay 500 above). Normalise or validate dates before saving.", "selector": "[data-testid=history-file-input]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "History import dialog", "issues": ["Date fields use the browser's native date picker (input type=date, mm/dd/yyyy in en-US) instead of a shadcn Calendar. Australian users expect dd/mm/yyyy."]},
+      {"screen": "Overlay 'Cumulative mortality % by age'", "issues": ["Imported batches have no logs, so they show in the legend with no line. Consider leaving them out of the legend."]},
+      {"screen": "history-batch-view", "issues": ["The settlement card fills only the left ~40% of the page and the right side is empty on desktop."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_history_import.py", "/app/backend/tests/ui_history_setup.py", "/app/test_reports/pytest/pytest_history.xml"],
+  "action_items": [
+    "Validate placement_date/first_catch/last_catch as ISO dates in HistoryIn (and in BatchIn). Also make overlay() and other fromisoformat callers tolerant of bad dates so one bad record can't 500 the dashboard.",
+    "Add positive-number and caught <= placed validation to HistoryIn.",
+    "In HistoryImport, merge AI results into the existing form state instead of replacing it, and normalise AI dates to YYYY-MM-DD.",
+    "Optional: use a shadcn date picker in the dialog; leave summary batches out of the mortality overlay legend."
+  ],
+  "critical_code_review_comments": [
+    "overlay() calls datetime.fromisoformat(b['placement_date']) without a try/except. compute_results already guards this case; overlay does not.",
+    "summary_totals duplicates the FCR/CFCR/cAge formulas from compute_results. Extract a shared helper so the two can't drift apart.",
+    "history_parse maps LLM/network failures to 422. A 502 would separate an upstream AI failure from an unreadable sheet."
+  ],
+  "updated_files": ["/app/backend/tests/test_history_import.py", "/app/backend/tests/ui_history_setup.py"],
+  "success_rate": {"backend": "100% of planned tests (12/12); 1 edge-case bug found (invalid date -> overlay 500)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created TEST_ users test_hist_*, test_ui_hist_*, test_edge_* with TEST_ farms. All were deleted afterwards (4 users, their batches and farms). The owner account was not touched (still has 1 batch).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `REACT_APP_BACKEND_URL=... pytest backend/tests/test_history_import.py` for the past-results regression suite (includes a live Gemini parse, ~10s). ui_history_setup.py prints email, token and farm_id; set localStorage 'pr_token' to log in. To reproduce the bug: POST /api/history with placement_date='garbage', then GET /api/analytics/overlay returns 500.",
+  "rca of the issue": "HistoryIn.placement_date is a plain str. overlay() filters with a string compare {'$gte': cutoff} and then calls datetime.fromisoformat(b['placement_date']) with no guard, which raises ValueError and returns 500. Fix: validate the date format with Pydantic (date type or regex) and wrap the parse in try/except."
+}

@@ -39,9 +39,14 @@ export const HistoryImport = ({ open, onOpenChange, farms, onSaved }) => {
     try {
       const { data } = await api.post("/history/parse", fd);
       const next = {};
-      FIELDS.forEach(([k]) => { if (data[k] != null) next[k] = data[k]; });
+      const toIso = (v) => {
+        const m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+        return /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10) : "";
+      };
+      FIELDS.forEach(([k, , t]) => { if (data[k] != null) next[k] = t === "date" ? toIso(data[k]) : data[k]; });
       if (data.batch) next.name = data.batch;
-      setF(next);
+      setF((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(next).filter(([, v]) => v !== "")) }));
       setSheet(data);
       const match = farms.find((x) => data.farm && x.name.trim().toLowerCase() === String(data.farm).trim().toLowerCase());
       if (match) setFarmId(match.id);

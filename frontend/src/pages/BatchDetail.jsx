@@ -55,7 +55,7 @@ export default function BatchDetail() {
         <PageHeader eyebrow={`${farm.name} · past result · placed ${batch.placement_date}`} title={`Batch ${batch.name}`}>
           <Button variant="outline" onClick={remove} className="rounded-full h-11 text-red-600" data-testid="batch-delete-btn"><Trash2 size={16} /> Delete</Button>
         </PageHeader>
-        <div className="space-y-8" data-testid="history-batch-view">
+        <div className="grid xl:grid-cols-[380px_1fr] gap-6 items-start" data-testid="history-batch-view">
           <SettlementCard data={data} />
           <OverlayCharts batchId={batch.id} />
         </div>

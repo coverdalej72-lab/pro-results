@@ -21,7 +21,7 @@ const Box = ({ title, sub, children, testId, empty }) => (
   </div>
 );
 
-const lines = (rows) => rows.map((r, i) => (
+const lines = (rows, key) => rows.filter((r) => !key || r[key].length).map((r, i) => (
   <Line key={r.id} type="monotone" dataKey={r.id} name={r.is_current ? `${r.name} (this batch)` : r.name} connectNulls dot={false}
     stroke={r.is_current ? "#B8860B" : SHADES[i % SHADES.length]} strokeWidth={r.is_current ? 4 : 1.6} strokeOpacity={r.is_current ? 1 : 0.7} />
 ));
@@ -48,17 +48,16 @@ export const OverlayCharts = ({ batchId }) => {
           <YAxis fontSize={12} />
           <Tooltip labelFormatter={(a) => `Day ${a}`} />
           <Legend wrapperStyle={{ fontSize: 11 }} />
-          {lines(rows)}
+          {lines(rows, "mort")}
         </LineChart>
-      </Box>
-      <Box title="Bird weight by age (kg)" sub="From MTech weigh days" testId="overlay-weight" empty={weight.length ? null : "Import MTech flock cards to see weights"}>
+      </Box>      <Box title="Bird weight by age (kg)" sub="From MTech weigh days" testId="overlay-weight" empty={weight.length ? null : "Import MTech flock cards to see weights"}>
           <LineChart data={weight}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis dataKey="age" fontSize={11} />
             <YAxis fontSize={12} domain={[0, "auto"]} />
             <Tooltip labelFormatter={(a) => `Day ${a}`} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            {lines(rows)}
+            {lines(rows, "weight")}
           </LineChart>
       </Box>
       <Box title="FCR & CFCR by batch" sub={sub} testId="overlay-fcr" empty={results.some((r) => r.FCR != null) ? null : "Add feed and catches to see FCR"}>
