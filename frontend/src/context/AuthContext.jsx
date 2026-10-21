@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { api, tokenStore } from "../lib/api";
 
 const AuthCtx = createContext(null);
 
@@ -11,7 +11,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = (data) => {
-    localStorage.setItem("pr_token", data.token);
+    tokenStore.set(data.token);
     setUser(data.user);
   };
 
@@ -21,7 +21,7 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {
       // ignore
     }
-    localStorage.removeItem("pr_token");
+    tokenStore.set(null);
     setUser(false);
   };
 

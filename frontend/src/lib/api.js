@@ -1,12 +1,33 @@
 import axios from "axios";
 
+let memToken = null;
+
+export const tokenStore = {
+  get() {
+    try {
+      return localStorage.getItem("pr_token") || memToken;
+    } catch (e) {
+      return memToken;
+    }
+  },
+  set(t) {
+    memToken = t;
+    try {
+      if (t) localStorage.setItem("pr_token", t);
+      else localStorage.removeItem("pr_token");
+    } catch (e) {
+      // storage blocked (e.g. embedded preview) - keep in memory
+    }
+  },
+};
+
 export const api = axios.create({
   baseURL: `${process.env.REACT_APP_BACKEND_URL}/api`,
   withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  const t = localStorage.getItem("pr_token");
+  const t = tokenStore.get();
   if (t) config.headers.Authorization = `Bearer ${t}`;
   return config;
 });

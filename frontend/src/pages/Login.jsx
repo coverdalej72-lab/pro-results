@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
+import { Eye, EyeOff } from "lucide-react";
 
 const HERO = "https://images.pexels.com/photos/32840079/pexels-photo-32840079.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
 
@@ -14,15 +15,19 @@ export default function Login() {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState({ email: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
   if (user) return <Navigate to="/" replace />;
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
+    setError("");
     try {
-      const { data } = await api.post(`/auth/${mode}`, form);
+      const { data } = await api.post(`/auth/${mode}`, { ...form, email: form.email.trim() });
       login(data);
     } catch (err) {
+      setError(errMsg(err));
       toast.error(errMsg(err));
     } finally {
       setBusy(false);
@@ -48,7 +53,7 @@ export default function Login() {
           <p className="text-slate-500 mb-8">{mode === "login" ? "Sign in to your farms" : "Create your grower account"}</p>
           <div className="flex gap-1 p-1 bg-slate-100 rounded-full mb-6 w-fit">
             {["login", "register"].map((m) => (
-              <button type="button" key={m} onClick={() => setMode(m)} data-testid={`auth-tab-${m}`}
+              <button type="button" key={m} onClick={() => { setMode(m); setError(""); }} data-testid={`auth-tab-${m}`}
                 className={`px-5 py-2 rounded-full text-sm font-semibold transition-colors ${mode === m ? "bg-white shadow text-[#0F2942]" : "text-slate-500"}`}>
                 {m === "login" ? "Sign in" : "Register"}
               </button>
@@ -59,7 +64,16 @@ export default function Login() {
               <div><Label>Name</Label><Input className="h-12 mt-1" value={form.name} onChange={set("name")} data-testid="auth-name-input" /></div>
             )}
             <div><Label>Email</Label><Input className="h-12 mt-1" type="email" required value={form.email} onChange={set("email")} data-testid="auth-email-input" /></div>
-            <div><Label>Password</Label><Input className="h-12 mt-1" type="password" required minLength={6} value={form.password} onChange={set("password")} data-testid="auth-password-input" /></div>
+            <div>
+              <Label>Password</Label>
+              <div className="relative mt-1">
+                <Input className="h-12 pr-12" type={show ? "text" : "password"} required minLength={6} value={form.password} onChange={set("password")} data-testid="auth-password-input" />
+                <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F2942]" data-testid="auth-toggle-password-btn" aria-label="Show password">
+                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+            {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" data-testid="auth-error">{error}</div>}
             <Button disabled={busy} className="w-full h-12 rounded-full bg-[#0F2942] hover:bg-[#173A5E] text-base" data-testid="auth-submit-btn">
               {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
             </Button>
