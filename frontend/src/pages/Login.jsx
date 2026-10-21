@@ -8,7 +8,7 @@ import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
 
-const HERO = "/modern-farm.jpg";
+const HERO = "/my-farm.jpg";
 
 export default function Login() {
   const { user, login } = useAuth();

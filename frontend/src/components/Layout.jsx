@@ -18,7 +18,9 @@ export default function Layout({ children }) {
   const { user, logout } = useAuth();
   const nav = useNavigate();
   return (
-    <div className="min-h-screen pb-24 md:pb-10">
+    <div className="min-h-screen pb-24 md:pb-10 relative">
+      <div aria-hidden className="fixed inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: "url(/my-farm.jpg)" }} data-testid="app-background" />
+      <div aria-hidden className="fixed inset-0 -z-10 bg-gradient-to-b from-slate-50/85 via-slate-50/90 to-slate-50/95" />
       <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/80 border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button onClick={() => nav("/")} className="flex items-center gap-2" data-testid="brand-home-link">
