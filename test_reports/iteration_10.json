@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the Home 'current batch always open' and 'Batch finished' flow, run as a TEST_ user with 2 active batches, 1 closed live batch and 1 imported past result. All 7 requested items pass. (1) Home shows home-current-batch with Paste catch, Import MTech, Batch finished, Edit and Delete, with no Back button. Sheds is the default tab; Results, Catches, Morts and Feed all switch. (2) With 2 active batches, home-batch-switcher shows pills that switch the open batch (TEST_A to TEST_B and back). (3) Batch finished shows a confirm, then the toast 'TEST_A finished and moved to Batches', then goes to /batches, where TEST_A shows CLOSED. Home then opened the next active batch (TEST_B). After finishing TEST_B, Home shows dashboard-no-active with New batch buttons and the Last 12 months overlay. (4) The finished batch's detail page shows batch-reopen-btn. Reopen gave the toast 'TEST_A reopened', Batch finished came back, and Home showed TEST_A again. (5) The Finished batches section shows at most 3 cards (4 closed existed) and View all goes to /batches. (6) A new batch from the empty Home opens straight away as the current batch after save. (7) /batches/:id has a working Back button, and the imported past result (history-batch-view) shows Back with no Reopen. Mobile 390px: no horizontal overflow and tabs work. Owner home was only viewed: batch 123 is shown open and was not changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home with exactly 1 active batch", "issues": ["No 'New batch' button is visible on Home: it only shows in the switcher (2+ active) or the empty state. To start an overlapping placement the user must go to /batches. Consider adding New batch to the header when 1 batch is active."]},
+      {"screen": "Home mobile 390px", "issues": ["The tab list wraps, leaving 'Feed' alone on a second row inside the pill container. Consider horizontal scroll (overflow-x-auto, flex-nowrap) for the TabsList on small screens."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/ui_home_setup.py", "/app/backend/tests/ui_home_close.py"],
+  "action_items": [
+    "Optional: show the New batch button on Home when exactly one batch is active.",
+    "Optional: make the batch TabsList scroll horizontally on mobile instead of wrapping."
+  ],
+  "critical_code_review_comments": [
+    "Dashboard: after a new batch is saved, onSaved calls window.location.reload(). It works, but re-fetching batches and calling setSel(r.id) would avoid a full page reload.",
+    "BatchView remove(): deleting the current batch from Home goes to /batches. That is acceptable, but staying on Home would match the new 'Home is the batch' model.",
+    "Dashboard: active = status === 'active'. Any old batch with no status field would be treated as finished, which is fine. Imported summary batches are always 'closed', so they can never appear as the current batch. That is correct."
+  ],
+  "updated_files": ["/app/backend/tests/ui_home_setup.py (new)", "/app/backend/tests/ui_home_close.py (new)"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "1 TEST_ user (test_ui_home_*), 1 farm and 5 batches. All deleted afterwards. Owner data not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `python backend/tests/ui_home_setup.py` with REACT_APP_BACKEND_URL set. It prints JSON with token and the ids of the active batches A and B, the closed batch, and the history batch. Set localStorage pr_token. Handle confirm dialogs with an async page.on('dialog') handler (import asyncio explicitly). ui_home_close.py TOKEN ID closes a batch via the API. The container clock is about Oct 2026, so new batches default to that placement date."
+}

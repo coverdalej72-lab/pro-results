@@ -94,7 +94,7 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
         <Button variant="outline" onClick={remove} className="rounded-full h-11 text-red-600" data-testid="batch-delete-btn"><Trash2 size={16} /></Button>
       </PageHeader>
       <Tabs defaultValue="sheds">
-        <TabsList className="rounded-full mb-6 h-auto flex-wrap">
+        <TabsList className="rounded-full mb-6 h-auto max-w-full overflow-x-auto flex-nowrap justify-start">
           {["sheds", "results", "catches", "daily", "feed"].map((t) => (
             <TabsTrigger key={t} value={t} className="rounded-full px-5 py-2 capitalize" data-testid={`batch-tab-${t}`}>{t === "daily" ? "Morts" : t}</TabsTrigger>
           ))}
@@ -107,7 +107,7 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
       </Tabs>
       <BatchDialog open={editOpen} onOpenChange={setEditOpen} farms={farms} batch={batch} onSaved={load} />
       <MtechImport open={mtechOpen} onOpenChange={setMtechOpen} batch={batch} onSaved={load} />
-      <CatchImport open={catchOpen} onOpenChange={setCatchOpen} batch={batch} shedLabels={batch.sheds.map((s) => s.label)} onSaved={load} />
+      <CatchImport open={catchOpen} onOpenChange={setCatchOpen} batch={batch} shedLabels={batch.sheds.map((s) => s.label)} existing={data.catches} onSaved={load} />
     </div>
   );
 };

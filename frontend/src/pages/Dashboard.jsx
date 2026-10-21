@@ -18,9 +18,12 @@ export default function Dashboard() {
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState(null);
 
-  useEffect(() => {
+  const load = () => {
     api.get("/farms").then((r) => setFarms(r.data));
     api.get("/batches").then((r) => setBatches(r.data));
+  };
+  useEffect(() => {
+    load();
   }, []);
 
   if (farms === null) return <div className="text-slate-500">Loading…</div>;
@@ -59,6 +62,12 @@ export default function Dashboard() {
         </div>
       )}
 
+      {active.length === 1 && (
+        <div className="flex justify-end mb-2">
+          <button onClick={() => setOpen(true)} className="text-sm font-semibold text-[#0F2942] hover:text-[#D4AF37] flex items-center gap-1" data-testid="home-new-batch-link"><Plus size={14} /> New batch</button>
+        </div>
+      )}
+
       {current ? (
         <BatchView key={current.id} id={current.id} embedded eyebrowPrefix="Current batch · " />
       ) : (
@@ -85,7 +94,7 @@ export default function Dashboard() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{closed.slice(0, 3).map((b, i) => <BatchCard key={b.id} b={b} i={i} />)}</div>
         </>
       )}
-      <BatchDialog open={open} onOpenChange={setOpen} farms={farms} onSaved={() => window.location.reload()} />
+      <BatchDialog open={open} onOpenChange={setOpen} farms={farms} onSaved={(b) => { setSel(b.id); load(); }} />
     </div>
   );
 }

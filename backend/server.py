@@ -815,11 +815,20 @@ async def parse_ai(body: ParseAiIn, user=Depends(get_current_user)):
 @api.post("/batches/{batch_id}/catches")
 async def add_catches(batch_id: str, body: CatchBulkIn, user=Depends(get_current_user)):
     await live_batch(batch_id, user)
-    docs = [{"id": new_id(), "batch_id": batch_id, "user_id": user["id"], **r.model_dump(),
-             "shed": norm_shed(r.shed), "created_at": now_iso()} for r in body.rows]
+    existing = await db.catches.find({"batch_id": batch_id}, {"_id": 0, "shed": 1, "birds": 1, "total_kg": 1}).to_list(5000)
+    seen = {(norm_shed(c["shed"]), int(c["birds"]), round(float(c["total_kg"]), 1)) for c in existing}
+    docs, skipped = [], 0
+    for r in body.rows:
+        k = (norm_shed(r.shed), int(r.birds), round(float(r.total_kg), 1))
+        if k in seen:
+            skipped += 1
+            continue
+        seen.add(k)
+        docs.append({"id": new_id(), "batch_id": batch_id, "user_id": user["id"], **r.model_dump(),
+                     "shed": norm_shed(r.shed), "created_at": now_iso()})
     if docs:
         await db.catches.insert_many(docs)
-    return {"inserted": len(docs)}
+    return {"inserted": len(docs), "skipped": skipped}
 
 
 @api.delete("/batches/{batch_id}/catches/{catch_id}")
