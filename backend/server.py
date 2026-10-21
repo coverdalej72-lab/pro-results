@@ -18,7 +18,8 @@ import secrets
 import hashlib
 from html import escape
 from email_service import send_email
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File
+from mtech import parse_mtech
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
@@ -262,6 +263,13 @@ class FeedIn(BaseModel):
     kg: float
 
 
+class MtechApplyIn(BaseModel):
+    type: str
+    entity: Optional[str] = None
+    sheds: Optional[list] = None
+    deliveries: Optional[list] = None
+
+
 class CatchRow(BaseModel):
     date: str
     shed: str
@@ -344,6 +352,7 @@ async def compute_results(batch, farm):
         avg_est = safe_div(sum(e * b for e, b in est_w), sum(b for _, b in est_w))
         avg_wt = safe_div(kg, birds)
         area = areas.get(key)
+        wl = sorted([l for l in shed_logs if l.get("weight")], key=lambda l: l["date"])
         sheds.append({
             "label": s["label"], "placed": placed, "morts": dead, "caught": birds, "total_kg": round(kg, 1),
             "remaining": (placed - dead - birds) if placed else None,
@@ -354,7 +363,9 @@ async def compute_results(batch, farm):
             "liveability_pct": round((placed - dead) / placed * 100, 2) if placed else None,
             "avg_age": round(age_w / birds, 2) if birds else None,
             "kg_per_m2": round(kg / area, 2) if area else None,
-            "catches": len(sc), "done": done, "morts_auto": morts_auto, "morts_logged": sum((l.get("morts", 0) + l.get("culls", 0)) for l in shed_logs),
+            "catches": len(sc), "done": done, "inventory": s.get("inventory"),
+            "last_weight": wl[-1]["weight"] if wl else None, "last_weight_age": wl[-1].get("age") if wl else None,
+            "weights": [{"date": l["date"], "age": l.get("age"), "weight": l["weight"]} for l in wl], "morts_auto": morts_auto, "morts_logged": sum((l.get("morts", 0) + l.get("culls", 0)) for l in shed_logs),
         })
 
     placed = sum(s["placed"] for s in sheds)
@@ -666,6 +677,100 @@ async def history(farm_id: Optional[str] = None, user=Depends(get_current_user))
     items.sort(key=lambda b: b["placement_date"])
     return [{"id": b["id"], "name": b["name"], "farm_name": b["farm_name"], "integrator": b.get("integrator"),
              "placement_date": b["placement_date"], "status": b.get("status"), **b["totals"]} for b in items]
+
+
+@api.post("/mtech/parse")
+async def mtech_parse(file: UploadFile = File(...), user=Depends(get_current_user)):
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(400, "File too large")
+    try:
+        res = parse_mtech(data)
+    except Exception:
+        logger.exception("MTech parse failed")
+        raise HTTPException(422, "Could not read this PDF. Upload an MTech Flock Record Card or Farm Feed Transactions PDF.")
+    if res["type"] == "unknown":
+        raise HTTPException(422, "This doesn't look like an MTech Flock Record Card or Farm Feed Transactions report.")
+    return {**res, "filename": file.filename}
+
+
+@api.post("/batches/{batch_id}/mtech")
+async def mtech_apply(batch_id: str, body: MtechApplyIn, user=Depends(get_current_user)):
+    b = await own_batch(batch_id, user)
+    upd = {}
+    if body.entity:
+        upd["entity"] = body.entity
+    if body.type == "flock":
+        sheds = {norm_shed(s["label"]): s for s in b.get("sheds", [])}
+        dates = []
+        for s in body.sheds or []:
+            k = norm_shed(s["label"])
+            cur = sheds.get(k, {"label": str(s["label"]), "birds_placed": 0, "done": False})
+            cur["birds_placed"] = int(s.get("placed") or 0)
+            cur["inventory"] = s.get("inventory")
+            sheds[k] = cur
+            if s.get("placement_date"):
+                dates.append(s["placement_date"])
+            await db.daily_logs.delete_many({"batch_id": batch_id, "shed": cur["label"]})
+            docs = [{"batch_id": batch_id, "user_id": user["id"], "date": d["date"], "shed": cur["label"],
+                     "age": d.get("age"), "morts": int(d.get("morts") or 0), "culls": int(d.get("culls") or 0),
+                     "weight": d.get("weight"), "source": "mtech"} for d in s.get("days", [])]
+            if docs:
+                await db.daily_logs.insert_many(docs)
+        upd["sheds"] = sorted(sheds.values(), key=lambda x: int(norm_shed(x["label"])) if norm_shed(x["label"]).isdigit() else 999)
+        if dates:
+            upd["placement_date"] = min(dates)
+    elif body.type == "feed":
+        await db.feed_deliveries.delete_many({"batch_id": batch_id, "source": "mtech"})
+        docs = [{"id": new_id(), "batch_id": batch_id, "user_id": user["id"], "date": d["date"],
+                 "feed_type": d.get("feed_type") or "Other", "kg": float(d["kg"]), "ref": d.get("ref"),
+                 "trans_type": d.get("trans_type"), "source": "mtech"} for d in body.deliveries or []]
+        if docs:
+            await db.feed_deliveries.insert_many(docs)
+    else:
+        raise HTTPException(400, "Unknown import type")
+    if upd:
+        await db.batches.update_one({"id": batch_id}, {"$set": upd})
+    return {"ok": True}
+
+
+@api.get("/analytics/overlay")
+async def overlay(batch_id: Optional[str] = None, user=Depends(get_current_user)):
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=365)).date().isoformat()
+    q = {"user_id": user["id"], "placement_date": {"$gte": cutoff}}
+    current = await own_batch(batch_id, user) if batch_id else None
+    if current:
+        q["farm_id"] = current["farm_id"]
+    batches = await db.batches.find(q, {"_id": 0}).sort("placement_date", 1).to_list(200)
+    if current and not any(b["id"] == current["id"] for b in batches):
+        batches.append(current)
+    farms = {f["id"]: f for f in await db.farms.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)}
+    out = []
+    for b in batches:
+        farm = farms.get(b["farm_id"])
+        if not farm:
+            continue
+        res = await compute_results(b, farm)
+        start = datetime.fromisoformat(b["placement_date"]).date()
+        placed = res["totals"]["placed"] or 0
+        by_age, w_age = {}, {}
+        for l in res["logs"]:
+            try:
+                age = l.get("age") if l.get("age") is not None else (datetime.fromisoformat(l["date"]).date() - start).days
+            except ValueError:
+                continue
+            by_age[age] = by_age.get(age, 0) + l.get("morts", 0) + l.get("culls", 0)
+            if l.get("weight"):
+                w_age.setdefault(age, []).append(l["weight"])
+        cum, mort = 0, []
+        for a in sorted(by_age):
+            cum += by_age[a]
+            mort.append({"age": a, "pct": round(cum / placed * 100, 2) if placed else None})
+        weight = [{"age": a, "w": round(sum(v) / len(v), 3)} for a, v in sorted(w_age.items())]
+        out.append({"id": b["id"], "name": b["name"], "farm_name": farm["name"], "placement_date": b["placement_date"],
+                    "status": b.get("status"), "is_current": bool(current and b["id"] == current["id"]),
+                    "mort": mort, "weight": weight, "totals": res["totals"]})
+    return out
 
 
 @api.get("/")

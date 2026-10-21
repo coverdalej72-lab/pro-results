@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { PageHeader, StatCard, Empty } from "../components/StatCard";
 import { BatchCard } from "../components/BatchCard";
 import { BatchDialog } from "../components/BatchDialog";
+import { OverlayCharts } from "../components/OverlayCharts";
 import { Button } from "../components/ui/button";
 
 export default function Dashboard() {
@@ -59,6 +60,14 @@ export default function Dashboard() {
             </Empty>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{active.map((b, i) => <BatchCard key={b.id} b={b} i={i} />)}</div>
+          )}
+
+          {batches.length > 0 && (
+            <>
+              <h2 className="font-display text-2xl font-bold text-[#0F2942] mt-12 mb-1">Results analytics</h2>
+              <p className="text-sm text-slate-500 mb-4">{active[0] ? `${active[0].name} (gold line) compared with every batch on ${active[0].farm_name} in the last 12 months` : "All batches in the last 12 months"}</p>
+              <OverlayCharts batchId={active[0]?.id} />
+            </>
           )}
 
           {closed.length > 0 && (

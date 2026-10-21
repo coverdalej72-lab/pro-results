@@ -59,7 +59,7 @@ const ShedCard = ({ batch, shed, catches, onChange, i }) => (
       </label>
     </div>
     <div className="grid grid-cols-3 gap-px bg-slate-100 text-center">
-      {[[shed.morts_auto ? "Morts (auto)" : "Morts", fmtInt(shed.morts)], ["Caught", fmtInt(shed.caught)], ["Left", fmtInt(shed.remaining)], ["Avg wt", fmt(shed.avg_weight, 3)], ["Avg age", fmt(shed.avg_age, 1)], ["Liv %", fmt(shed.liveability_pct, 1)]].map(([l, v]) => (
+      {[[shed.morts_auto ? "Morts (auto)" : "Morts", fmtInt(shed.morts)], ["Caught", fmtInt(shed.caught)], ["Left", fmtInt(shed.remaining)], ["Avg wt", fmt(shed.avg_weight, 3)], ["Avg age", fmt(shed.avg_age, 1)], ["Liv %", fmt(shed.liveability_pct, 1)], ["MTech inv.", fmtInt(shed.inventory)], ["Last weigh", fmt(shed.last_weight, 3)], ["Weigh day", shed.last_weight_age ?? "—"]].map(([l, v]) => (
         <div key={l} className="bg-white py-2">
           <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">{l}</div>
           <div className="font-num font-bold text-sm">{v}</div>

@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmt, fmtInt } from "../../lib/api";
 import { StatCard } from "../StatCard";
+import { OverlayCharts } from "../OverlayCharts";
 
 const diffCls = (v) => (v == null ? "" : v >= 0 ? "text-emerald-700" : "text-red-600");
 
@@ -101,6 +102,12 @@ export const ResultsTab = ({ data }) => {
             <div className="h-full grid place-items-center text-sm text-slate-400">Log daily morts to see the trend</div>
           )}
         </ChartBox>
+      </div>
+
+      <div>
+        <h3 className="font-display text-xl font-bold text-[#0F2942] mb-1">This batch vs the last 12 months</h3>
+        <p className="text-sm text-slate-500 mb-4">Gold line is this batch, overlaid on every batch on this farm placed in the last 12 months.</p>
+        <OverlayCharts batchId={data.batch.id} />
       </div>
     </div>
   );
