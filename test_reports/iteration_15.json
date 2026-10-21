@@ -1,0 +1,22 @@
+{
+  "summary": "Iteration 15: frontend test of Shed Ranking using a TEST_ farm with 5 sheds. Shed 5 had no placements, shed 4 had no catches, and the batch had morts. Placement: shed-ranking sits directly under the result stat cards and above overview-section-sheds and the shed table (Y positions 505 < 650 < 950). Weight list: sheds 2, 1, 3 ranked 2.500 / 2.200 / 1.900 with diffs +0.300 / +0.000 / -0.300. Shed 4 (no catches) and shed 5 were left out. Header showed 'Farm avg 2.200'. The best row had a gold background and trophy, the worst a red-50 background and warning icon. Liveability list: sheds 4, 1, 3, 2 ranked 99.50 / 99.00 / 97.00 / 95.00% against a farm avg of 97.62%. Shed 5 (not placed) was left out. Changing shed 2 birds placed from 1000 to 2000 on the shed card re-ranked the list live (shed 2 to 97.50%, farm avg 98.10%). Pasting a catch for shed 4 through the Paste catch dialog made shed 4 top for weight at 2.700, with the farm avg updated to 2.325. An empty batch showed 'Not enough data yet' in both lists, on /batches/:id and on the home current batch. Mobile 390px: document scrollWidth was 390, no row overflowed, and no shed label was clipped. Owner home was checked view-only: 12 rows in each list, 'Shed 10' / 'Shed 12' labels fit, no overflow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Shed ranking at mobile 390px", "issues": ["The progress bar shrinks to about 20px wide because the fixed-width label, value and diff columns take most of the row. The bars are almost useless on mobile. Consider hiding the bar under sm, or putting the bar on its own line below the label and value."]}]
+  },
+  "test_report_links": ["/app/backend/tests/ui_ranking_setup.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "When a batch has a single eligible shed, no row is highlighted (sorted.length > 1). This looks intended; just confirming the behaviour.",
+    "A shed at exactly the farm average shows '+0.000' in green. Optionally show it in a neutral colour.",
+    "Rows are keyed by s.label. This is fine as long as shed labels are unique per batch."
+  ],
+  "updated_files": ["/app/backend/tests/ui_ranking_setup.py"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "One TEST_ user (test_ui_rank_*), farm TEST_RankFarm, 2 batches, 4 catches and 4 daily logs, created by ui_ranking_setup.py and all deleted from Mongo afterwards. Owner data was viewed only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run REACT_APP_BACKEND_URL=... python backend/tests/ui_ranking_setup.py to create the ranking fixture. Expected: weight order 2, 1, 3 (2.5 / 2.2 / 1.9); liveability order 4, 1, 3, 2. The home page shows the most recently created batch, which is the empty one in this fixture."
+}

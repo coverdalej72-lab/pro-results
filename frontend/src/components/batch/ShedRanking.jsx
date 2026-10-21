@@ -27,8 +27,8 @@ const RankList = ({ title, rows, field, digits, unit, avg, testId }) => {
           return (
             <div key={s.label} className={`flex items-center gap-3 rounded-lg px-2 py-1.5 ${best ? "bg-[#FEF3C7]" : worst ? "bg-red-50" : ""}`} data-testid={`${testId}-row-${s.label}`}>
               <span className="w-5 text-xs font-bold text-slate-400 font-num">{i + 1}</span>
-              <span className="w-16 text-sm font-bold text-[#0F2942] whitespace-nowrap">Shed {s.label}</span>
-              <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <span className="w-16 text-sm font-bold text-[#0F2942] whitespace-nowrap flex-1 sm:flex-none">Shed {s.label}</span>
+              <div className="hidden sm:block flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
                 <div className={`h-full rounded-full ${best ? "bg-[#D4AF37]" : worst ? "bg-red-500" : "bg-[#0F2942]"}`} style={{ width: `${25 + ((s[field] - min) / span) * 75}%` }} />
               </div>
               <span className="w-16 text-right font-num text-sm font-bold">{fmt(s[field], digits)}{unit}</span>
