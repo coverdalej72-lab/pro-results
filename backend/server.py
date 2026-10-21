@@ -225,8 +225,9 @@ class FarmIn(BaseModel):
     name: str
     integrator: str = "baiada"
     sheds: List[ShedIn] = []
-    std_weight: float = 2.5
-    cfcr_factor: float = 0.3125
+    std_weight: float = 2.45
+    cfcr_factor: float = 0.27
+    cage_gain: float = 0.074
     target_fcr: Optional[float] = None
 
 
@@ -377,17 +378,35 @@ async def compute_results(batch, farm):
     feed_used = max(feed_in - (batch.get("closing_feed_kg") or 0), 0)
     avg_wt = safe_div(kg, caught)
     fcr = safe_div(feed_used, kg) if feed_used else None
-    std = farm.get("std_weight") or 2.5
-    factor = farm.get("cfcr_factor") or 0.3125
+    std = farm.get("std_weight") or 2.45
+    factor = farm.get("cfcr_factor") or 0.27
+    gain_kg = farm.get("cage_gain") or 0.074
     cfcr = (fcr + (std - avg_wt) * factor) if (fcr and avg_wt) else None
     age_w = sum((s["avg_age"] or 0) * s["caught"] for s in sheds)
-    cage = safe_div(age_w, caught)
+    avg_age = safe_div(age_w, caught)
+    cage = (avg_age - (avg_wt - std) / gain_kg) if (avg_age and avg_wt) else None
+    card_morts = sum(s["morts_logged"] for s in sheds)
+    shortfall = (placed - caught) if (placed and caught) else None
+    try:
+        start = datetime.fromisoformat(batch["placement_date"]).date()
+    except (ValueError, KeyError):
+        start = None
+
+    def log_age(l):
+        if l.get("age") is not None:
+            return l["age"]
+        try:
+            return (datetime.fromisoformat(l["date"]).date() - start).days if start else None
+        except ValueError:
+            return None
+    morts7 = sum(l.get("morts", 0) + l.get("culls", 0) for l in logs if (log_age(l) is not None and log_age(l) <= 7))
     est_rows = [s for s in sheds if s["avg_estimate"] and s["caught"]]
     avg_est = safe_div(sum(s["avg_estimate"] * s["caught"] for s in est_rows), sum(s["caught"] for s in est_rows))
     total_area = sum(a for a in areas.values() if a)
     liv = (placed - dead) / placed * 100 if placed else None
-    epef = (liv * avg_wt / (cage * fcr) * 100) if (liv and avg_wt and cage and fcr) else None
-    gain = (avg_wt * 1000 / cage) if (avg_wt and cage) else None
+    epef = (liv * avg_wt / (avg_age * fcr) * 100) if (liv and avg_wt and avg_age and fcr) else None
+    gain = (avg_wt * 1000 / avg_age) if (avg_wt and avg_age) else None
+    cdates = [c["date"] for c in catches]
 
     # daily cumulative mortality series
     by_date = {}
@@ -410,7 +429,12 @@ async def compute_results(batch, farm):
             "closing_feed_kg": batch.get("closing_feed_kg") or 0, "feed_used": round(feed_used, 1),
             "avg_weight": r(avg_wt), "avg_estimate": r(avg_est),
             "est_diff": r(avg_wt - avg_est) if (avg_wt and avg_est) else None,
-            "fcr": r(fcr), "cfcr": r(cfcr), "cage": r(cage, 2),
+            "fcr": r(fcr), "cfcr": r(cfcr), "cage": r(cage, 2), "avg_age": r(avg_age, 2), "cage_gain": gain_kg,
+            "first_catch": min(cdates) if cdates else None, "last_catch": max(cdates) if cdates else None,
+            "settled_morts": shortfall, "settled_morts_pct": r(shortfall / placed * 100, 2) if shortfall is not None else None,
+            "card_morts": card_morts, "morts7_pct": r(morts7 / placed * 100, 3) if placed else None,
+            "variance": (card_morts - shortfall) if shortfall is not None else None,
+            "variance_pct": r((card_morts - shortfall) / placed * 100, 3) if (shortfall is not None and placed) else None,
             "mortality_pct": r(dead / placed * 100, 2) if placed else None,
             "liveability_pct": r(liv, 2), "epef": r(epef, 0), "daily_gain_g": r(gain, 1),
             "kg_per_m2": r(kg / total_area, 2) if total_area else None,

@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { fmt, fmtInt } from "../../lib/api";
 import { StatCard } from "../StatCard";
 import { OverlayCharts } from "../OverlayCharts";
+import { SettlementCard } from "./SettlementCard";
 
 const diffCls = (v) => (v == null ? "" : v >= 0 ? "text-emerald-700" : "text-red-600");
 
@@ -25,7 +26,7 @@ export const ResultsTab = ({ data }) => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard tone="navy" label={main[0][0]} value={main[0][1]} sub={main[0][2]} testId="result-main-1" />
         <StatCard tone="gold" label={main[1][0]} value={main[1][1]} sub={main[1][2]} testId="result-main-2" delay={50} />
-        <StatCard label="cAge" value={fmt(t.cage, 2)} sub="weighted catch age (days)" testId="result-cage" delay={100} />
+        <StatCard label="cAge" value={fmt(t.cage, 2)} sub={`correct age to ${t.std_weight} · avg age ${fmt(t.avg_age, 2)}`} testId="result-cage" delay={100} />
         <StatCard label="Avg weight" value={`${fmt(t.avg_weight, 3)}`} sub={t.est_diff != null ? `${t.est_diff >= 0 ? "+" : ""}${fmt(t.est_diff, 3)} vs estimate` : "kg per bird"} testId="result-avg-weight" delay={150} />
         <StatCard label="Liveability" value={`${fmt(t.liveability_pct, 2)}%`} sub={`${fmtInt(t.morts)} morts (${fmt(t.mortality_pct, 2)}%)`} testId="result-liveability" delay={200} />
         <StatCard label="Total kg" value={fmtInt(Math.round(t.total_kg))} sub={`${fmtInt(t.caught)} birds caught`} testId="result-total-kg" delay={250} />
@@ -65,7 +66,7 @@ export const ResultsTab = ({ data }) => {
               <td className="px-4 py-3 font-num">{fmt(t.avg_weight, 3)}</td>
               <td className="px-4 py-3 font-num">{fmt(t.avg_estimate, 2)}</td>
               <td className={`px-4 py-3 font-num ${diffCls(t.est_diff)}`}>{t.est_diff != null ? fmt(t.est_diff, 3) : "—"}</td>
-              <td className="px-4 py-3 font-num">{fmt(t.cage, 1)}</td>
+              <td className="px-4 py-3 font-num">{fmt(t.avg_age, 1)}</td>
               <td className="px-4 py-3 font-num">{fmt(t.liveability_pct, 2)}</td>
               <td className="px-4 py-3 font-num">{fmt(t.kg_per_m2, 1)}</td>
             </tr>
@@ -102,6 +103,11 @@ export const ResultsTab = ({ data }) => {
             <div className="h-full grid place-items-center text-sm text-slate-400">Log daily morts to see the trend</div>
           )}
         </ChartBox>
+      </div>
+
+      <div>
+        <h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Settlement summary</h3>
+        <SettlementCard data={data} />
       </div>
 
       <div>

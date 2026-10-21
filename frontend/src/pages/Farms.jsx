@@ -47,7 +47,7 @@ export default function Farms() {
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">{INTEGRATORS[f.integrator]}</div>
                   <div className="font-display text-2xl font-bold text-[#0F2942]">{f.name}</div>
-                  <div className="text-xs text-slate-500 mt-1">CFCR standard {f.std_weight} kg · factor {f.cfcr_factor}{f.target_fcr ? ` · target FCR ${f.target_fcr}` : ""}</div>
+                  <div className="text-xs text-slate-500 mt-1">Corrected to {f.std_weight} kg · CFCR factor {f.cfcr_factor} · age growth {f.cage_gain ?? 0.074} kg/day{f.target_fcr ? ` · target FCR ${f.target_fcr}` : ""}</div>
                 </div>
                 <div className="flex gap-1">
                   <button onClick={() => { setEdit(f); setOpen(true); }} className="p-2 rounded-full hover:bg-slate-100" data-testid={`farm-edit-${f.id}`}><Pencil size={16} /></button>

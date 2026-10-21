@@ -8,13 +8,13 @@ import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
-const blank = { name: "", integrator: "baiada", sheds: [{ label: "1", area_m2: "" }], std_weight: 2.5, cfcr_factor: 0.3125, target_fcr: "" };
+const blank = { name: "", integrator: "baiada", sheds: [{ label: "1", area_m2: "" }], std_weight: 2.45, cfcr_factor: 0.27, cage_gain: 0.074, target_fcr: "" };
 
 export const FarmDialog = ({ open, onOpenChange, farm, onSaved }) => {
   const [f, setF] = useState(blank);
   const [count, setCount] = useState("");
   useEffect(() => {
-    if (open) setF(farm ? { ...farm, target_fcr: farm.target_fcr ?? "" } : blank);
+    if (open) setF(farm ? { ...farm, cage_gain: farm.cage_gain ?? 0.074, target_fcr: farm.target_fcr ?? "" } : blank);
   }, [open, farm]);
 
   const setShed = (i, k, v) => setF({ ...f, sheds: f.sheds.map((s, j) => (j === i ? { ...s, [k]: v } : s)) });
@@ -26,8 +26,9 @@ export const FarmDialog = ({ open, onOpenChange, farm, onSaved }) => {
   const save = async () => {
     const body = {
       ...f,
-      std_weight: parseFloat(f.std_weight) || 2.5,
-      cfcr_factor: parseFloat(f.cfcr_factor) || 0.3125,
+      std_weight: parseFloat(f.std_weight) || 2.45,
+      cfcr_factor: parseFloat(f.cfcr_factor) || 0.27,
+      cage_gain: parseFloat(f.cage_gain) || 0.074,
       target_fcr: f.target_fcr === "" ? null : parseFloat(f.target_fcr),
       sheds: f.sheds.filter((s) => s.label).map((s) => ({ label: String(s.label), area_m2: s.area_m2 === "" ? null : parseFloat(s.area_m2) })),
     };
@@ -61,6 +62,7 @@ export const FarmDialog = ({ open, onOpenChange, farm, onSaved }) => {
           </div>
           <div><Label>CFCR standard weight (kg)</Label><Input type="number" step="0.01" value={f.std_weight} onChange={(e) => setF({ ...f, std_weight: e.target.value })} data-testid="farm-std-weight-input" /></div>
           <div><Label>CFCR factor (per kg)</Label><Input type="number" step="0.0001" value={f.cfcr_factor} onChange={(e) => setF({ ...f, cfcr_factor: e.target.value })} data-testid="farm-cfcr-factor-input" /></div>
+          <div><Label>Correct age growth (kg/day)</Label><Input type="number" step="0.001" value={f.cage_gain ?? 0.074} onChange={(e) => setF({ ...f, cage_gain: e.target.value })} data-testid="farm-cage-gain-input" /></div>
           <div><Label>Target FCR (optional)</Label><Input type="number" step="0.01" value={f.target_fcr} onChange={(e) => setF({ ...f, target_fcr: e.target.value })} data-testid="farm-target-fcr-input" /></div>
         </div>
         <div className="mt-2 rounded-xl bg-slate-50 border p-4">
