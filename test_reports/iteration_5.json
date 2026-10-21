@@ -1,0 +1,22 @@
+{
+  "summary": "Tested the Sheds tab with per-shed cards, the 'All caught' auto morts, and catches grouped by date. Backend: 10 of 10 pytest tests passed (5 new + 5 regression). They covered: all 4 farm sheds are returned; logged morts are 12 and Left is 188; Left is null when placed is 0; ticking done gives auto morts of 200 (placed - caught), Left 0 and liv 80%, with morts_logged kept at 12; morts_auto stays off when placed is 0; unticking goes back to 12; a closed batch makes every shed auto (totals morts 300, remaining 0); catches come back sorted by date. Frontend (Playwright, TEST_ user, 4-shed farm, catches on 2 dates): the batch opens on the Sheds tab (data-state=active) with 4 shed cards. Shed 1 lists 2 catches (2026-01-25 / 2026-01-30) with the correct age, birds, avg and kg. Sheds 3 and 4 show 'No catches yet', Left '—' and Liv '—'. Typing 1500 + Enter in shed 3 placed showed the toast 'Shed 3 placement saved', updated Left to 1,500, and was still there after reload. Ticking 'All caught' on shed 1 changed it to 'Morts (auto)' 200, Left 0, Liv 80.0, and it was still ticked after reload. The Results tab shed 1 row showed morts 200, left 0, liv 80.00, and the Farm total morts was 200. The Catches tab showed 2 date groups in ascending order, with correct header totals (1 row/300/450/1.500 and 2 rows/1,400/2,800/2.000). Saving the Edit batch dialog kept the done flag. Unticking went back to Morts 12 / Left 188 / Liv 98.8.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_sheds_done_morts.py", "/app/backend/tests/test_shed_merge_paste.py", "/app/backend/tests/ui_sheds_setup.py", "/app/test_reports/pytest/pytest_sheds_done.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ShedsTab updateShed PUTs batch.sheds from compute_results, which includes the merged farm sheds and any catch-only (phantom) sheds. So the first placement save or done toggle writes phantom sheds such as '13' into the batch for good. This is the same root issue as iteration 4.",
+    "updateShed builds the PUT from the batch snapshot in props. If a user saves shed A's placement and then ticks shed B before load() finishes, the second PUT can overwrite the first. Consider a PATCH endpoint for a single shed (e.g. PATCH /batches/{id}/sheds/{label}).",
+    "In compute_results, when done is set and caught > placed (a data-entry error), morts falls back to 0 and remaining goes negative. Consider flagging this.",
+    "mortality_series / cum_pct still uses logged morts, while totals.morts uses auto morts. The mortality chart and the Results totals can disagree for done or closed sheds.",
+    "ShedsTab key() strips 'shed' but not '#' or leading zeros, unlike the backend norm_shed. A catch with shed '#1' or '01' would not appear on shed card 1, even though the backend counts it there. Make it match norm_shed.",
+    "Clearing the placed input and blurring saves 0 without asking for confirmation."
+  ],
+  "updated_files": ["/app/backend/tests/test_sheds_done_morts.py", "/app/backend/tests/ui_sheds_setup.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "TEST_ users were self-registered. The owner account was not modified (still has 1 farm and 1 batch).",
+  "seed_data_creation": "test_done_*, test_shed_* and test_ui_sheds_* users, plus their farms, batches, logs and catches, were created and then deleted from Mongo.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the regression with: REACT_APP_BACKEND_URL=... pytest backend/tests/test_sheds_done_morts.py backend/tests/test_shed_merge_paste.py. pytest.ini adds -n for xdist. For UI tests, run backend/tests/ui_sheds_setup.py first; it prints the email and batch id (password TestPass123!). Clean up test_* users afterwards."
+}

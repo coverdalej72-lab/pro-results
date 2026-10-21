@@ -394,7 +394,7 @@ async def compute_results(batch, farm):
         "batch": batch, "farm": farm, "sheds": sheds,
         "totals": {
             "placed": placed, "morts": dead, "caught": caught, "total_kg": round(kg, 1),
-            "remaining": placed - dead - caught, "feed_delivered": round(feed_in, 1),
+            "remaining": (placed - dead - caught) if placed else None, "feed_delivered": round(feed_in, 1),
             "closing_feed_kg": batch.get("closing_feed_kg") or 0, "feed_used": round(feed_used, 1),
             "avg_weight": r(avg_wt), "avg_estimate": r(avg_est),
             "est_diff": r(avg_wt - avg_est) if (avg_wt and avg_est) else None,
