@@ -12,6 +12,8 @@ import { ResultsTab } from "../components/batch/ResultsTab";
 import { CatchesTab } from "../components/batch/CatchesTab";
 import { DailyTab } from "../components/batch/DailyTab";
 import { FeedTab } from "../components/batch/FeedTab";
+import { SettlementCard } from "../components/batch/SettlementCard";
+import { OverlayCharts } from "../components/OverlayCharts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Button } from "../components/ui/button";
 
@@ -45,6 +47,20 @@ export default function BatchDetail() {
       toast.error(errMsg(e));
     }
   };
+
+  if (batch.summary)
+    return (
+      <div>
+        <button onClick={() => nav(-1)} className="flex items-center gap-1 text-sm text-slate-500 hover:text-[#0F2942] mb-3" data-testid="batch-back-btn"><ArrowLeft size={14} /> Back</button>
+        <PageHeader eyebrow={`${farm.name} · past result · placed ${batch.placement_date}`} title={`Batch ${batch.name}`}>
+          <Button variant="outline" onClick={remove} className="rounded-full h-11 text-red-600" data-testid="batch-delete-btn"><Trash2 size={16} /> Delete</Button>
+        </PageHeader>
+        <div className="space-y-8" data-testid="history-batch-view">
+          <SettlementCard data={data} />
+          <OverlayCharts batchId={batch.id} />
+        </div>
+      </div>
+    );
 
   return (
     <div>

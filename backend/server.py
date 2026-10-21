@@ -324,7 +324,44 @@ def safe_div(a, b):
     return a / b if b else None
 
 
+def summary_totals(s, farm):
+    std = farm.get("std_weight") or 2.45
+    factor = farm.get("cfcr_factor") or 0.27
+    gain_kg = farm.get("cage_gain") or 0.074
+    placed, caught = s.get("placed") or 0, s.get("caught") or 0
+    kg, feed = s.get("total_kg") or 0, s.get("feed_used") or 0
+    avg_age, cards = s.get("avg_age"), s.get("card_morts")
+    avg_wt = safe_div(kg, caught)
+    fcr = safe_div(feed, kg) if feed else None
+    cfcr = (fcr + (std - avg_wt) * factor) if (fcr and avg_wt) else None
+    cage = (avg_age - (avg_wt - std) / gain_kg) if (avg_age and avg_wt) else None
+    short = (placed - caught) if (placed and caught) else None
+    liv = caught / placed * 100 if (placed and caught) else None
+
+    def r(v, n=3):
+        return round(v, n) if v is not None else None
+    return {
+        "placed": placed, "morts": short or 0, "caught": caught, "total_kg": kg, "remaining": 0,
+        "feed_delivered": feed, "closing_feed_kg": 0, "feed_used": feed,
+        "avg_weight": r(avg_wt), "avg_estimate": None, "est_diff": None,
+        "fcr": r(fcr), "cfcr": r(cfcr), "cage": r(cage, 2), "avg_age": avg_age, "cage_gain": gain_kg,
+        "first_catch": s.get("first_catch"), "last_catch": s.get("last_catch"),
+        "settled_morts": short, "settled_morts_pct": r(short / placed * 100, 2) if short is not None else None,
+        "card_morts": cards, "morts7_pct": s.get("morts7_pct"),
+        "variance": (cards - short) if (cards is not None and short is not None) else None,
+        "variance_pct": r((cards - short) / placed * 100, 3) if (cards is not None and short is not None and placed) else None,
+        "mortality_pct": r(short / placed * 100, 2) if short is not None else None,
+        "liveability_pct": r(liv, 2),
+        "epef": r(liv * avg_wt / (avg_age * fcr) * 100, 0) if (liv and avg_wt and avg_age and fcr) else None,
+        "daily_gain_g": r(avg_wt * 1000 / avg_age, 1) if (avg_wt and avg_age) else None,
+        "kg_per_m2": None, "std_weight": std, "cfcr_factor": factor,
+    }
+
+
 async def compute_results(batch, farm):
+    if batch.get("summary"):
+        return {"batch": batch, "farm": farm, "sheds": [], "totals": summary_totals(batch["summary"], farm),
+                "mortality_series": [], "feeds": [], "catches": [], "logs": []}
     logs = await db.daily_logs.find({"batch_id": batch["id"]}, {"_id": 0}).to_list(5000)
     feeds = await db.feed_deliveries.find({"batch_id": batch["id"]}, {"_id": 0}).to_list(2000)
     catches = await db.catches.find({"batch_id": batch["id"]}, {"_id": 0}).sort("date", 1).to_list(5000)
@@ -628,6 +665,69 @@ def parse_catch_text(text: str):
 @api.post("/catches/parse-text")
 async def parse_text(body: ParseTextIn, user=Depends(get_current_user)):
     return parse_catch_text(body.text)
+
+
+HISTORY_PROMPT = """You read poultry grower batch settlement/result sheets (e.g. Baiada pool batch results).
+Return ONLY JSON, no markdown:
+{"farm": str|null, "batch": str|null, "placement_date": "YYYY-MM-DD"|null, "placed": int|null, "first_catch": "YYYY-MM-DD"|null,
+"last_catch": "YYYY-MM-DD"|null, "caught": int|null, "total_kg": number|null, "avg_age": number|null,
+"card_morts": int|null, "morts7_pct": number|null, "feed_used": number|null,
+"sheet_avg_weight": number|null, "sheet_fcr": number|null, "sheet_cfcr": number|null, "sheet_cage": number|null}
+Rules: dates are Australian day/month/year. placed = birds placed. caught = settled birds. total_kg = settled kg.
+avg_age = AVE AGE (days). card_morts = Total Cards Morts. morts7_pct = 7 Day Mort % as a number (0.924 for 0.924%).
+feed_used = Kilos used. sheet_cage = Correct Age value. Use null when missing."""
+
+
+class HistoryIn(BaseModel):
+    farm_id: str
+    name: str
+    placement_date: str
+    placed: int
+    caught: int
+    total_kg: float
+    feed_used: float
+    avg_age: Optional[float] = None
+    first_catch: Optional[str] = None
+    last_catch: Optional[str] = None
+    card_morts: Optional[int] = None
+    morts7_pct: Optional[float] = None
+
+
+@api.post("/history/parse")
+async def history_parse(file: UploadFile = File(...), user=Depends(get_current_user)):
+    import base64
+    from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(400, "File too large")
+    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"hist-{new_id()}",
+                   system_message=HISTORY_PROMPT).with_model("gemini", "gemini-3.1-pro-preview")
+    if data[:4] == b"%PDF":
+        from mtech import pdf_text
+        text = "\n".join(pdf_text(data))[:20000]
+        msg = UserMessage(text=f"Read this result sheet:\n\n{text}")
+    else:
+        msg = UserMessage(text="Read this result sheet.", file_contents=[ImageContent(image_base64=base64.b64encode(data).decode())])
+    try:
+        raw = await chat.send_message(msg)
+        out = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+    except Exception:
+        logger.exception("History parse failed")
+        raise HTTPException(422, "Could not read this result sheet. Try a clearer photo or type the numbers in.")
+    return out
+
+
+@api.post("/history")
+async def create_history(body: HistoryIn, user=Depends(get_current_user)):
+    farm = await own_farm(body.farm_id, user)
+    s = body.model_dump()
+    doc = {"id": new_id(), "user_id": user["id"], "farm_id": farm["id"], "name": body.name, "entity": body.name,
+           "placement_date": body.placement_date, "sheds": [], "closing_feed_kg": 0, "status": "closed",
+           "notes": "Imported result sheet", "summary": {k: v for k, v in s.items() if k not in ("farm_id", "name")},
+           "created_at": now_iso()}
+    await db.batches.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
 
 
 AI_PROMPT = """You read poultry weighbridge catch tables (Baiada, Inghams etc).

@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { api, fmt, fmtInt } from "../lib/api";
 import { PageHeader, Empty } from "../components/StatCard";
 import { BatchDialog } from "../components/BatchDialog";
+import { HistoryImport } from "../components/HistoryImport";
 import { Button } from "../components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 
@@ -13,13 +14,15 @@ export default function Batches() {
   const [batches, setBatches] = useState([]);
   const [farmId, setFarmId] = useState("all");
   const [open, setOpen] = useState(false);
+  const [histOpen, setHistOpen] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     api.get("/farms").then((r) => setFarms(r.data));
   }, []);
   useEffect(() => {
     api.get("/batches", { params: farmId === "all" ? {} : { farm_id: farmId } }).then((r) => setBatches(r.data));
-  }, [farmId]);
+  }, [farmId, reload]);
 
   return (
     <div>
@@ -31,6 +34,7 @@ export default function Batches() {
             {farms.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Button variant="outline" disabled={!farms.length} onClick={() => setHistOpen(true)} className="rounded-full h-11 border-[#0F2942]" data-testid="batches-add-history-btn">Add past result</Button>
         <Button disabled={!farms.length} onClick={() => setOpen(true)} className="rounded-full h-11 bg-[#0F2942] hover:bg-[#173A5E]" data-testid="batches-new-btn"><Plus size={16} /> New batch</Button>
       </PageHeader>
       {batches.length === 0 ? (
@@ -65,6 +69,7 @@ export default function Batches() {
           </table>
         </div>
       )}
+      <HistoryImport open={histOpen} onOpenChange={setHistOpen} farms={farms} onSaved={() => setReload(reload + 1)} />
       <BatchDialog open={open} onOpenChange={setOpen} farms={farms} defaultFarmId={farmId !== "all" ? farmId : undefined} onSaved={(b) => nav(`/batches/${b.id}`)} />
     </div>
   );
