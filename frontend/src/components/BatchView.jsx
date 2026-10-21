@@ -8,6 +8,7 @@ import { BatchDialog } from "./BatchDialog";
 import { CatchImport } from "./CatchImport";
 import { MtechImport } from "./MtechImport";
 import { ShedsTab } from "./batch/ShedsTab";
+import { ShedRanking } from "./batch/ShedRanking";
 import { ResultsTab } from "./batch/ResultsTab";
 import { CatchesTab } from "./batch/CatchesTab";
 import { DailyTab } from "./batch/DailyTab";
@@ -111,7 +112,7 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
         <TabsContent value="overview">
           <div className="space-y-12" data-testid="batch-overview">
             <Section title="Results" id="results">
-              <ResultsTab data={data} afterStats={<div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div>} />
+              <ResultsTab data={data} afterStats={<div className="space-y-8"><ShedRanking data={data} /><div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div></div>} />
             </Section>
             <Section title="Feed" id="feed"><FeedTab data={data} onChange={load} /></Section>
           </div>
