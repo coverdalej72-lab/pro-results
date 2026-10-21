@@ -1,0 +1,28 @@
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: `${process.env.REACT_APP_BACKEND_URL}/api`,
+  withCredentials: true,
+});
+
+api.interceptors.request.use((config) => {
+  const t = localStorage.getItem("pr_token");
+  if (t) config.headers.Authorization = `Bearer ${t}`;
+  return config;
+});
+
+export function errMsg(e) {
+  const d = e?.response?.data?.detail;
+  if (d == null) return e?.message || "Something went wrong. Please try again.";
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((x) => (x && x.msg) || JSON.stringify(x)).join(" ");
+  if (d && typeof d.msg === "string") return d.msg;
+  return String(d);
+}
+
+export const fmt = (v, d = 2) =>
+  v === null || v === undefined || Number.isNaN(v) ? "—" : Number(v).toLocaleString("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+export const fmtInt = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("en-AU"));
+
+export const INTEGRATORS = { baiada: "Baiada", inghams: "Inghams", other: "Other" };

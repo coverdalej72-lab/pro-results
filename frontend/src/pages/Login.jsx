@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { Navigate } from "react-router-dom";
+import { toast } from "sonner";
+import { api, errMsg } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Button } from "../components/ui/button";
+
+const HERO = "https://images.pexels.com/photos/32840079/pexels-photo-32840079.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
+
+export default function Login() {
+  const { user, login } = useAuth();
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({ email: "", password: "", name: "" });
+  const [busy, setBusy] = useState(false);
+  if (user) return <Navigate to="/" replace />;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/auth/${mode}`, form);
+      login(data);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  return (
+    <div className="min-h-screen grid lg:grid-cols-2">
+      <div className="relative hidden lg:block bg-[#0F2942]">
+        <img src={HERO} alt="Poultry shed" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+        <div className="relative z-10 p-14 h-full flex flex-col justify-end text-white">
+          <div className="text-[#D4AF37] font-bold uppercase tracking-[0.25em] text-xs mb-4">For poultry growers</div>
+          <h2 className="font-display text-5xl font-extrabold leading-[1.05] max-w-md">Paste the catch. Get your results.</h2>
+          <p className="text-slate-300 mt-4 max-w-md">FCR, CFCR, cAge, liveability and estimate vs actual for every shed, every batch.</p>
+        </div>
+      </div>
+      <div className="flex items-center p-6 sm:p-12">
+        <form onSubmit={submit} className="w-full max-w-md rise" data-testid="auth-form">
+          <div className="font-display font-extrabold text-3xl text-[#0F2942] mb-1">
+            Pro<span className="text-[#D4AF37]">Results</span>
+          </div>
+          <p className="text-slate-500 mb-8">{mode === "login" ? "Sign in to your farms" : "Create your grower account"}</p>
+          <div className="flex gap-1 p-1 bg-slate-100 rounded-full mb-6 w-fit">
+            {["login", "register"].map((m) => (
+              <button type="button" key={m} onClick={() => setMode(m)} data-testid={`auth-tab-${m}`}
+                className={`px-5 py-2 rounded-full text-sm font-semibold transition-colors ${mode === m ? "bg-white shadow text-[#0F2942]" : "text-slate-500"}`}>
+                {m === "login" ? "Sign in" : "Register"}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-4">
+            {mode === "register" && (
+              <div><Label>Name</Label><Input className="h-12 mt-1" value={form.name} onChange={set("name")} data-testid="auth-name-input" /></div>
+            )}
+            <div><Label>Email</Label><Input className="h-12 mt-1" type="email" required value={form.email} onChange={set("email")} data-testid="auth-email-input" /></div>
+            <div><Label>Password</Label><Input className="h-12 mt-1" type="password" required minLength={6} value={form.password} onChange={set("password")} data-testid="auth-password-input" /></div>
+            <Button disabled={busy} className="w-full h-12 rounded-full bg-[#0F2942] hover:bg-[#173A5E] text-base" data-testid="auth-submit-btn">
+              {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

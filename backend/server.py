@@ -1,0 +1,621 @@
+from dotenv import load_dotenv
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
+
+import os
+import re
+import json
+import uuid
+import logging
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional
+
+import bcrypt
+import jwt
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+
+mongo_url = os.environ['MONGO_URL']
+client = AsyncIOMotorClient(mongo_url)
+db = client[os.environ['DB_NAME']]
+
+app = FastAPI()
+api = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
+
+JWT_ALGORITHM = "HS256"
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def new_id():
+    return str(uuid.uuid4())
+
+
+# ---------------- Auth ----------------
+def hash_password(p: str) -> str:
+    return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_password(p: str, h: str) -> bool:
+    return bcrypt.checkpw(p.encode(), h.encode())
+
+
+def make_token(user_id: str, email: str, kind: str, delta: timedelta) -> str:
+    payload = {"sub": user_id, "email": email, "type": kind, "exp": datetime.now(timezone.utc) + delta}
+    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALGORITHM)
+
+
+def set_auth_cookies(response: Response, user):
+    access = make_token(user["id"], user["email"], "access", timedelta(days=1))
+    refresh = make_token(user["id"], user["email"], "refresh", timedelta(days=7))
+    response.set_cookie("access_token", access, httponly=True, secure=True, samesite="none", max_age=86400, path="/")
+    response.set_cookie("refresh_token", refresh, httponly=True, secure=True, samesite="none", max_age=604800, path="/")
+    return access
+
+
+def public_user(u):
+    return {"id": u["id"], "email": u["email"], "name": u.get("name", ""), "role": u.get("role", "grower")}
+
+
+async def get_current_user(request: Request):
+    token = request.cookies.get("access_token")
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        token = auth[7:]
+    if not token:
+        raise HTTPException(401, "Not authenticated")
+    try:
+        payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(401, "Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(401, "Invalid token")
+    if payload.get("type") != "access":
+        raise HTTPException(401, "Invalid token type")
+    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
+    if not user:
+        raise HTTPException(401, "User not found")
+    return user
+
+
+class RegisterIn(BaseModel):
+    email: str
+    password: str = Field(min_length=6)
+    name: str = ""
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+@api.post("/auth/register")
+async def register(body: RegisterIn, response: Response):
+    email = body.email.strip().lower()
+    if "@" not in email:
+        raise HTTPException(400, "Invalid email")
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(400, "Email already registered")
+    user = {"id": new_id(), "email": email, "name": body.name.strip(), "role": "grower",
+            "password_hash": hash_password(body.password), "created_at": now_iso()}
+    await db.users.insert_one(user)
+    token = set_auth_cookies(response, user)
+    return {"user": public_user(user), "token": token}
+
+
+@api.post("/auth/login")
+async def login(body: LoginIn, request: Request, response: Response):
+    email = body.email.strip().lower()
+    ident = f"{request.client.host if request.client else 'x'}:{email}"
+    att = await db.login_attempts.find_one({"identifier": ident})
+    if att and att.get("count", 0) >= 5 and att.get("locked_until") and att["locked_until"] > now_iso():
+        raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
+    user = await db.users.find_one({"email": email})
+    if not user or not verify_password(body.password, user["password_hash"]):
+        count = (att.get("count", 0) if att else 0) + 1
+        upd = {"count": count}
+        if count >= 5:
+            upd["locked_until"] = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+        await db.login_attempts.update_one({"identifier": ident}, {"$set": upd}, upsert=True)
+        raise HTTPException(401, "Invalid email or password")
+    await db.login_attempts.delete_many({"identifier": ident})
+    token = set_auth_cookies(response, user)
+    return {"user": public_user(user), "token": token}
+
+
+@api.post("/auth/logout")
+async def logout(response: Response):
+    response.delete_cookie("access_token", path="/")
+    response.delete_cookie("refresh_token", path="/")
+    return {"ok": True}
+
+
+@api.get("/auth/me")
+async def me(user=Depends(get_current_user)):
+    return public_user(user)
+
+
+# ---------------- Models ----------------
+class ShedIn(BaseModel):
+    label: str
+    area_m2: Optional[float] = None
+
+
+class FarmIn(BaseModel):
+    name: str
+    integrator: str = "baiada"
+    sheds: List[ShedIn] = []
+    std_weight: float = 2.5
+    cfcr_factor: float = 0.3125
+    target_fcr: Optional[float] = None
+
+
+class BatchShedIn(BaseModel):
+    label: str
+    birds_placed: int = 0
+
+
+class BatchIn(BaseModel):
+    farm_id: str
+    name: str
+    placement_date: str
+    sheds: List[BatchShedIn] = []
+    closing_feed_kg: float = 0
+    status: str = "active"
+    notes: str = ""
+
+
+class DailyEntry(BaseModel):
+    shed: str
+    morts: int = 0
+    culls: int = 0
+
+
+class DailyIn(BaseModel):
+    date: str
+    entries: List[DailyEntry]
+
+
+class FeedIn(BaseModel):
+    date: str
+    feed_type: str = "Starter"
+    kg: float
+
+
+class CatchRow(BaseModel):
+    date: str
+    shed: str
+    age: Optional[float] = None
+    birds: int
+    estimate: Optional[float] = None
+    actual: Optional[float] = None
+    total_kg: float
+    grower: str = ""
+
+
+class CatchBulkIn(BaseModel):
+    rows: List[CatchRow]
+
+
+class ParseTextIn(BaseModel):
+    text: str
+
+
+class ParseAiIn(BaseModel):
+    image_base64: Optional[str] = None
+    text: Optional[str] = None
+
+
+# ---------------- Helpers ----------------
+async def own_farm(farm_id, user):
+    farm = await db.farms.find_one({"id": farm_id, "user_id": user["id"]}, {"_id": 0})
+    if not farm:
+        raise HTTPException(404, "Farm not found")
+    return farm
+
+
+async def own_batch(batch_id, user):
+    b = await db.batches.find_one({"id": batch_id, "user_id": user["id"]}, {"_id": 0})
+    if not b:
+        raise HTTPException(404, "Batch not found")
+    return b
+
+
+def norm_shed(s) -> str:
+    s = str(s).strip().lower().replace("shed", "").replace("#", "").strip()
+    try:
+        f = float(s)
+        return str(int(f)) if f.is_integer() else s
+    except ValueError:
+        return s
+
+
+def safe_div(a, b):
+    return a / b if b else None
+
+
+async def compute_results(batch, farm):
+    logs = await db.daily_logs.find({"batch_id": batch["id"]}, {"_id": 0}).to_list(5000)
+    feeds = await db.feed_deliveries.find({"batch_id": batch["id"]}, {"_id": 0}).to_list(2000)
+    catches = await db.catches.find({"batch_id": batch["id"]}, {"_id": 0}).sort("date", 1).to_list(5000)
+    areas = {norm_shed(s["label"]): s.get("area_m2") for s in farm.get("sheds", [])}
+
+    sheds = []
+    for s in batch.get("sheds", []):
+        key = norm_shed(s["label"])
+        placed = s.get("birds_placed", 0) or 0
+        dead = sum((l.get("morts", 0) + l.get("culls", 0)) for l in logs if norm_shed(l["shed"]) == key)
+        sc = [c for c in catches if norm_shed(c["shed"]) == key]
+        birds = sum(c["birds"] for c in sc)
+        kg = sum(c["total_kg"] for c in sc)
+        age_w = sum((c.get("age") or 0) * c["birds"] for c in sc)
+        est_w = [(c["estimate"], c["birds"]) for c in sc if c.get("estimate")]
+        avg_est = safe_div(sum(e * b for e, b in est_w), sum(b for _, b in est_w))
+        avg_wt = safe_div(kg, birds)
+        area = areas.get(key)
+        sheds.append({
+            "label": s["label"], "placed": placed, "morts": dead, "caught": birds, "total_kg": round(kg, 1),
+            "remaining": placed - dead - birds,
+            "avg_weight": round(avg_wt, 3) if avg_wt else None,
+            "avg_estimate": round(avg_est, 3) if avg_est else None,
+            "est_diff": round(avg_wt - avg_est, 3) if (avg_wt and avg_est) else None,
+            "mortality_pct": round(dead / placed * 100, 2) if placed else None,
+            "liveability_pct": round((placed - dead) / placed * 100, 2) if placed else None,
+            "avg_age": round(age_w / birds, 2) if birds else None,
+            "kg_per_m2": round(kg / area, 2) if area else None,
+            "catches": len(sc),
+        })
+
+    placed = sum(s["placed"] for s in sheds)
+    dead = sum(s["morts"] for s in sheds)
+    caught = sum(s["caught"] for s in sheds)
+    kg = sum(s["total_kg"] for s in sheds)
+    feed_in = sum(f["kg"] for f in feeds)
+    feed_used = max(feed_in - (batch.get("closing_feed_kg") or 0), 0)
+    avg_wt = safe_div(kg, caught)
+    fcr = safe_div(feed_used, kg) if feed_used else None
+    std = farm.get("std_weight") or 2.5
+    factor = farm.get("cfcr_factor") or 0.3125
+    cfcr = (fcr + (std - avg_wt) * factor) if (fcr and avg_wt) else None
+    age_w = sum((s["avg_age"] or 0) * s["caught"] for s in sheds)
+    cage = safe_div(age_w, caught)
+    est_rows = [s for s in sheds if s["avg_estimate"] and s["caught"]]
+    avg_est = safe_div(sum(s["avg_estimate"] * s["caught"] for s in est_rows), sum(s["caught"] for s in est_rows))
+    total_area = sum(a for a in areas.values() if a)
+    liv = (placed - dead) / placed * 100 if placed else None
+    epef = (liv * avg_wt / (cage * fcr) * 100) if (liv and avg_wt and cage and fcr) else None
+    gain = (avg_wt * 1000 / cage) if (avg_wt and cage) else None
+
+    # daily cumulative mortality series
+    by_date = {}
+    for l in logs:
+        by_date[l["date"]] = by_date.get(l["date"], 0) + l.get("morts", 0) + l.get("culls", 0)
+    cum, series = 0, []
+    for d in sorted(by_date):
+        cum += by_date[d]
+        series.append({"date": d, "morts": by_date[d], "cum_morts": cum,
+                       "cum_pct": round(cum / placed * 100, 2) if placed else 0})
+
+    def r(v, n=3):
+        return round(v, n) if v is not None else None
+
+    return {
+        "batch": batch, "farm": farm, "sheds": sheds,
+        "totals": {
+            "placed": placed, "morts": dead, "caught": caught, "total_kg": round(kg, 1),
+            "remaining": placed - dead - caught, "feed_delivered": round(feed_in, 1),
+            "closing_feed_kg": batch.get("closing_feed_kg") or 0, "feed_used": round(feed_used, 1),
+            "avg_weight": r(avg_wt), "avg_estimate": r(avg_est),
+            "est_diff": r(avg_wt - avg_est) if (avg_wt and avg_est) else None,
+            "fcr": r(fcr), "cfcr": r(cfcr), "cage": r(cage, 2),
+            "mortality_pct": r(dead / placed * 100, 2) if placed else None,
+            "liveability_pct": r(liv, 2), "epef": r(epef, 0), "daily_gain_g": r(gain, 1),
+            "kg_per_m2": r(kg / total_area, 2) if total_area else None,
+            "std_weight": std, "cfcr_factor": factor,
+        },
+        "mortality_series": series,
+        "feeds": sorted(feeds, key=lambda f: f["date"]),
+        "catches": catches,
+        "logs": logs,
+    }
+
+
+# ---------------- Farms ----------------
+@api.get("/farms")
+async def list_farms(user=Depends(get_current_user)):
+    return await db.farms.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", 1).to_list(500)
+
+
+@api.post("/farms")
+async def create_farm(body: FarmIn, user=Depends(get_current_user)):
+    doc = {"id": new_id(), "user_id": user["id"], **body.model_dump(), "created_at": now_iso()}
+    await db.farms.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/farms/{farm_id}")
+async def update_farm(farm_id: str, body: FarmIn, user=Depends(get_current_user)):
+    await own_farm(farm_id, user)
+    await db.farms.update_one({"id": farm_id}, {"$set": body.model_dump()})
+    return await own_farm(farm_id, user)
+
+
+@api.delete("/farms/{farm_id}")
+async def delete_farm(farm_id: str, user=Depends(get_current_user)):
+    await own_farm(farm_id, user)
+    batch_ids = [b["id"] for b in await db.batches.find({"farm_id": farm_id}, {"id": 1}).to_list(1000)]
+    for coll in (db.daily_logs, db.feed_deliveries, db.catches):
+        await coll.delete_many({"batch_id": {"$in": batch_ids}})
+    await db.batches.delete_many({"farm_id": farm_id})
+    await db.farms.delete_one({"id": farm_id})
+    return {"ok": True}
+
+
+# ---------------- Batches ----------------
+@api.get("/batches")
+async def list_batches(farm_id: Optional[str] = None, user=Depends(get_current_user)):
+    q = {"user_id": user["id"]}
+    if farm_id:
+        q["farm_id"] = farm_id
+    batches = await db.batches.find(q, {"_id": 0}).sort("placement_date", -1).to_list(1000)
+    farms = {f["id"]: f for f in await db.farms.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)}
+    out = []
+    for b in batches:
+        farm = farms.get(b["farm_id"])
+        if not farm:
+            continue
+        res = await compute_results(b, farm)
+        out.append({**b, "farm_name": farm["name"], "integrator": farm.get("integrator"), "totals": res["totals"]})
+    return out
+
+
+@api.post("/batches")
+async def create_batch(body: BatchIn, user=Depends(get_current_user)):
+    await own_farm(body.farm_id, user)
+    doc = {"id": new_id(), "user_id": user["id"], **body.model_dump(), "created_at": now_iso()}
+    await db.batches.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/batches/{batch_id}")
+async def update_batch(batch_id: str, body: BatchIn, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    await own_farm(body.farm_id, user)
+    await db.batches.update_one({"id": batch_id}, {"$set": body.model_dump()})
+    return await own_batch(batch_id, user)
+
+
+@api.delete("/batches/{batch_id}")
+async def delete_batch(batch_id: str, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    for coll in (db.daily_logs, db.feed_deliveries, db.catches):
+        await coll.delete_many({"batch_id": batch_id})
+    await db.batches.delete_one({"id": batch_id})
+    return {"ok": True}
+
+
+@api.get("/batches/{batch_id}/results")
+async def batch_results(batch_id: str, user=Depends(get_current_user)):
+    b = await own_batch(batch_id, user)
+    farm = await own_farm(b["farm_id"], user)
+    return await compute_results(b, farm)
+
+
+# ---------------- Daily logs ----------------
+@api.post("/batches/{batch_id}/daily")
+async def save_daily(batch_id: str, body: DailyIn, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    for e in body.entries:
+        await db.daily_logs.update_one(
+            {"batch_id": batch_id, "date": body.date, "shed": e.shed},
+            {"$set": {"batch_id": batch_id, "user_id": user["id"], "date": body.date, "shed": e.shed,
+                      "morts": e.morts, "culls": e.culls}},
+            upsert=True)
+    return {"ok": True}
+
+
+@api.delete("/batches/{batch_id}/daily/{date}")
+async def delete_daily(batch_id: str, date: str, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    await db.daily_logs.delete_many({"batch_id": batch_id, "date": date})
+    return {"ok": True}
+
+
+# ---------------- Feed ----------------
+@api.post("/batches/{batch_id}/feed")
+async def add_feed(batch_id: str, body: FeedIn, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    doc = {"id": new_id(), "batch_id": batch_id, "user_id": user["id"], **body.model_dump()}
+    await db.feed_deliveries.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.delete("/batches/{batch_id}/feed/{feed_id}")
+async def delete_feed(batch_id: str, feed_id: str, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    await db.feed_deliveries.delete_one({"id": feed_id, "batch_id": batch_id})
+    return {"ok": True}
+
+
+# ---------------- Catches ----------------
+NUM_RE = re.compile(r"^-?\d[\d,]*(\.\d+)?$")
+DATE_RE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b")
+HEADER_WORDS = {"grower", "shed", "#", "shed#", "age", "bird", "bird#", "birds", "estimate", "actual",
+                "total", "kg", "total kg", "weight", "weights", "no", "no."}
+
+
+def parse_catch_text(text: str):
+    date = None
+    m = DATE_RE.search(text)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
+        try:
+            date = datetime(y, mo, d).date().isoformat()
+        except ValueError:
+            date = None
+    rows = []
+    tokens = [t for t in re.split(r"[\s|]+", DATE_RE.sub(" ", text)) if t]
+    words, nums = [], []
+
+    def grower_name():
+        idx = max([i for i, w in enumerate(words) if w.lower() in HEADER_WORDS] or [-1])
+        return " ".join(words[idx + 1:]).strip()
+
+    def flush_row():
+        if len(nums) >= 6:
+            shed, age, birds, est, act, tot = nums[-6:]
+            grower = grower_name()
+            rows.append({"grower": grower, "shed": norm_shed(shed), "age": float(age), "birds": int(float(birds)),
+                         "estimate": float(est), "actual": float(act), "total_kg": float(tot)})
+            return True
+        if len(nums) == 5:
+            shed, age, birds, act, tot = nums
+            grower = grower_name()
+            rows.append({"grower": grower, "shed": norm_shed(shed), "age": float(age), "birds": int(float(birds)),
+                         "estimate": None, "actual": float(act), "total_kg": float(tot)})
+            return True
+        return False
+
+    for t in tokens:
+        clean = t.replace(",", "")
+        if NUM_RE.match(t):
+            nums.append(clean)
+            if len(nums) == 6:
+                flush_row()
+                words, nums = [], []
+        else:
+            if nums:
+                flush_row()
+                words, nums = [], []
+            words.append(t)
+    if nums:
+        flush_row()
+    return {"date": date, "rows": rows}
+
+
+@api.post("/catches/parse-text")
+async def parse_text(body: ParseTextIn, user=Depends(get_current_user)):
+    return parse_catch_text(body.text)
+
+
+AI_PROMPT = """You read poultry weighbridge catch tables (Baiada, Inghams etc).
+Extract every data row. Return ONLY JSON, no markdown, in this exact shape:
+{"date": "YYYY-MM-DD or null", "rows": [{"grower": str, "shed": str, "age": number|null, "birds": int, "estimate": number|null, "actual": number|null, "total_kg": number}]}
+Rules: shed is the shed number only (e.g. "2"). birds = bird count. estimate/actual are average bird weights in kg.
+total_kg is the total live weight. Dates like 21/10/26 are day/month/year (Australian). If actual weight is missing compute total_kg/birds."""
+
+
+@api.post("/catches/parse-ai")
+async def parse_ai(body: ParseAiIn, user=Depends(get_current_user)):
+    from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
+    if not body.image_base64 and not body.text:
+        raise HTTPException(400, "Provide an image or text")
+    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"parse-{new_id()}",
+                   system_message=AI_PROMPT).with_model("gemini", "gemini-3.1-pro-preview")
+    if body.image_base64:
+        b64 = body.image_base64.split(",", 1)[1] if body.image_base64.startswith("data:") else body.image_base64
+        msg = UserMessage(text="Extract the catch table from this image.", file_contents=[ImageContent(image_base64=b64)])
+    else:
+        msg = UserMessage(text=f"Extract the catch table from this text:\n\n{body.text}")
+    try:
+        raw = await chat.send_message(msg)
+    except Exception as e:
+        logger.exception("AI parse failed")
+        raise HTTPException(502, f"AI could not read the catch: {e}")
+    m = re.search(r"\{.*\}", raw, re.S)
+    if not m:
+        raise HTTPException(422, "AI could not find a catch table")
+    data = json.loads(m.group(0))
+    rows = []
+    for r in data.get("rows", []):
+        try:
+            birds = int(float(r.get("birds") or 0))
+            total = float(r.get("total_kg") or 0)
+            if not birds or not total:
+                continue
+            rows.append({"grower": r.get("grower") or "", "shed": norm_shed(r.get("shed", "")),
+                         "age": float(r["age"]) if r.get("age") not in (None, "") else None, "birds": birds,
+                         "estimate": float(r["estimate"]) if r.get("estimate") not in (None, "") else None,
+                         "actual": float(r["actual"]) if r.get("actual") not in (None, "") else round(total / birds, 3),
+                         "total_kg": total})
+        except (TypeError, ValueError):
+            continue
+    return {"date": data.get("date") if data.get("date") not in ("null", "") else None, "rows": rows}
+
+
+@api.post("/batches/{batch_id}/catches")
+async def add_catches(batch_id: str, body: CatchBulkIn, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    docs = [{"id": new_id(), "batch_id": batch_id, "user_id": user["id"], **r.model_dump(),
+             "shed": norm_shed(r.shed), "created_at": now_iso()} for r in body.rows]
+    if docs:
+        await db.catches.insert_many(docs)
+    return {"inserted": len(docs)}
+
+
+@api.delete("/batches/{batch_id}/catches/{catch_id}")
+async def delete_catch(batch_id: str, catch_id: str, user=Depends(get_current_user)):
+    await own_batch(batch_id, user)
+    await db.catches.delete_one({"id": catch_id, "batch_id": batch_id})
+    return {"ok": True}
+
+
+# ---------------- Analytics ----------------
+@api.get("/analytics/history")
+async def history(farm_id: Optional[str] = None, user=Depends(get_current_user)):
+    items = await list_batches(farm_id, user)
+    items.sort(key=lambda b: b["placement_date"])
+    return [{"id": b["id"], "name": b["name"], "farm_name": b["farm_name"], "integrator": b.get("integrator"),
+             "placement_date": b["placement_date"], "status": b.get("status"), **b["totals"]} for b in items]
+
+
+@api.get("/")
+async def root():
+    return {"message": "Pro Results API"}
+
+
+app.include_router(api)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("startup")
+async def startup():
+    await db.users.create_index("email", unique=True)
+    await db.login_attempts.create_index("identifier")
+    await db.farms.create_index("user_id")
+    await db.batches.create_index("user_id")
+    await db.catches.create_index("batch_id")
+    await db.daily_logs.create_index([("batch_id", 1), ("date", 1), ("shed", 1)])
+    email = os.environ["ADMIN_EMAIL"].lower()
+    pw = os.environ["ADMIN_PASSWORD"]
+    existing = await db.users.find_one({"email": email})
+    if not existing:
+        await db.users.insert_one({"id": new_id(), "email": email, "name": "Owner", "role": "admin",
+                                   "password_hash": hash_password(pw), "created_at": now_iso()})
+    elif not verify_password(pw, existing["password_hash"]):
+        await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(pw)}})
+
+
+@app.on_event("shutdown")
+async def shutdown_db_client():
+    client.close()

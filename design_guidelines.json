@@ -1,0 +1,102 @@
+{
+  "project_name": "Pro Results for Poultry Growers (ProTen Gold Edition)",
+  "context_type": "mobile_web_app_dashboard",
+  "theme_strategy": {
+    "default_mode": "light",
+    "rationale": "Shed environments and outdoor weighbridge conditions require ultra-high contrast light UI with deep navy structure and ProTen gold accents for maximum readability on mobile screens under direct sunlight."
+  },
+  "typography": {
+    "fonts": {
+      "headings": "Cabinet Grotesk, Outfit, sans-serif",
+      "body": "Plus Jakarta Sans, Inter, system-ui, sans-serif",
+      "mono": "JetBrains Mono, Roboto Mono, monospace"
+    },
+    "hierarchy": {
+      "h1": "text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight text-slate-800",
+      "h3": "text-xl sm:text-2xl font-semibold text-slate-800",
+      "h4": "text-lg font-semibold text-slate-800",
+      "body": "text-sm sm:text-base text-slate-600 leading-relaxed",
+      "label": "text-xs font-bold uppercase tracking-wider text-slate-500",
+      "stat_value": "text-3xl sm:text-4xl font-extrabold font-mono tracking-tight"
+    }
+  },
+  "colors": {
+    "palette_name": "ProTen Gold & Precision Navy",
+    "primary": "#0F2942",
+    "primary_hover": "#173A5E",
+    "accent_gold": "#D4AF37",
+    "accent_gold_bright": "#F59E0B",
+    "accent_gold_light": "#FEF3C7",
+    "success_emerald": "#059669",
+    "success_light": "#D1FAE5",
+    "warning_amber": "#D97706",
+    "warning_light": "#FEF3C7",
+    "danger_rose": "#DC2626",
+    "danger_light": "#FEE2E2",
+    "surface": "#FFFFFF",
+    "surface_subtle": "#F8FAFC",
+    "border_light": "#E2E8F0",
+    "text_dark": "#0F172A",
+    "text_muted": "#475569"
+  },
+  "layout_and_spacing": {
+    "container_padding": "p-4 sm:p-6 lg:p-8",
+    "grid_gap": "gap-4 sm:gap-6",
+    "card_padding": "p-5 sm:p-6",
+    "mobile_shed_optimizations": "Large tap targets (min 44px x 44px), dense tables with horizontal scroll and fixed columns, sticky summary headers for weighbridge catches, high contrast metric badges."
+  },
+  "components_and_features": {
+    "auth_and_growers": "Multi-grower account switcher & farm registration",
+    "farm_shed_config": "Custom farm setup with dynamic shed count (e.g. Shed 1..N), target density, capacity",
+    "daily_shed_log": "Per-shed daily log modal/form for mortality counts, feed allocations (starter/grower/finisher/withdrawal), silo fill levels, water consumption",
+    "catch_paster_and_ocr": "Smart Catch Parser - Paste raw text from weighbridge email or upload catch table screenshot with instant AI table preview, missing value highlighting, shed assignment & bulk commit",
+    "integrator_calculators": {
+      "baiada": "Baiada CFCR = FCR + (2.0 - CBW) * 0.25 adjustment factor & cAGE (Corrected Age)",
+      "inghams": "Inghams FCR, cAGE, adjusted live weight per shed and total farm lift",
+      "custom": "Standard FCR, Total KG, Avg Weight, Liveability %, Mortality %"
+    },
+    "batch_management": "Active batch dashboard, historical batch comparison, batch lifecycle (Placement -> Feed program -> Catching -> Final Settlement)",
+    "analytics_charts": "Interactive Recharts comparing FCR vs Target FCR, Cumulative Mortality %, Daily Feed Intake vs Standard, Shed-by-Shed Performance Grid"
+  },
+  "image_urls": [
+    {
+      "category": "poultry_farm",
+      "url": "https://images.pexels.com/photos/32840079/pexels-photo-32840079.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Modern indoor commercial poultry shed with automated feed lines"
+    },
+    {
+      "category": "poultry_cages",
+      "url": "https://images.pexels.com/photos/37126259/pexels-photo-37126259.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Tiered modern poultry housing structure"
+    },
+    {
+      "category": "farm_exterior",
+      "url": "https://images.unsplash.com/photo-1623955163444-8dfcecb0d201?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDB8MHwxfHNlYXJjaHwyfHxwb3VsdHJ5JTIwZmFybSUyMGNoaWNrZW4lMjBzaGVkJTIwYW5hbHl0aWNzJTIwZ3Jvd2VyfGVufDB8fHx8MTc5MjU0ODA3NXww&ixlib=rb-4.1.0&q=85",
+      "description": "Clean agricultural farm shed facility"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "Ensure the front-end supports multi-grower switching, farm customization with arbitrary shed counts (1 to 24+ sheds), and active/historical batch views.",
+    "Build the Catch Parser tool with dual input: 1) Paste raw weighbridge text from email with auto-regex table extraction, 2) Screenshot upload / paste with intelligent OCR table parsing & field preview.",
+    "Implement Baiada and Inghams specific calculation formulas clearly in front-end math utilities and summary stat cards.",
+    "Ensure all interactive elements (buttons, inputs, tabs, modal triggers, tables, chart filters) contain data-testid attributes formatted in kebab-case (e.g. data-testid='paste-catch-submit-btn').",
+    "Use Recharts for batch performance graphs (FCR curve, mortality trend, feed usage per shed pair).",
+    "Never use generic centered layouts or unstyled default HTML dropdowns/inputs; leverage Shadcn UI primitives customized with Navy & Gold theme."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "You tend to converge toward generic outputs; make creative, distinctive frontends that surprise and delight.",
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur) where appropriate (e.g., sticky top header, floating action bar).",
+    "You MUST NOT apply universal transition (e.g. transition: all). Always specify explicit properties like transition: transform 0.2s ease, opacity 0.2s ease.",
+    "You MUST NOT center align the app container (.App { text-align: center; }).",
+    "Always use modern button styles like pill-shaped, or sharp buttons with interaction animations & color relevant to the app style.",
+    "NEVER use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯 for UI icons. Use Lucide icons or Phosphor icons.",
+    "Every interaction needs micro-animations - hover states, transitions, entrance animations. Static = dead.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "All interactive and key informational elements MUST include data-testid attribute for stable automated testing.",
+    "Toasts: Use sonner for toasts located in src/components/ui/sonner.js."
+  ]
+}
