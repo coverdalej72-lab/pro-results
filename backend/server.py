@@ -287,6 +287,7 @@ class MtechApplyIn(BaseModel):
     entity: Optional[str] = None
     sheds: Optional[list] = None
     deliveries: Optional[list] = None
+    rows: Optional[list] = None
 
 
 class CatchRow(BaseModel):
@@ -858,7 +859,7 @@ async def mtech_parse(file: UploadFile = File(...), user=Depends(get_current_use
         logger.exception("MTech parse failed")
         raise HTTPException(422, "Could not read this PDF. Upload an MTech Flock Record Card or Farm Feed Transactions PDF.")
     if res["type"] == "unknown":
-        raise HTTPException(422, "This doesn't look like an MTech Flock Record Card or Farm Feed Transactions report.")
+        raise HTTPException(422, "This doesn't look like an MTech Flock Record Card, Farm Feed Transactions or Grower Pickup Report.")
     return {**res, "filename": file.filename}
 
 
@@ -895,6 +896,30 @@ async def mtech_apply(batch_id: str, body: MtechApplyIn, user=Depends(get_curren
                  "trans_type": d.get("trans_type"), "source": "mtech"} for d in body.deliveries or []]
         if docs:
             await db.feed_deliveries.insert_many(docs)
+    elif body.type == "pickup":
+        existing = await db.catches.find({"batch_id": batch_id}, {"_id": 0}).to_list(5000)
+        index = {}
+        for c in existing:
+            index.setdefault((norm_shed(c["shed"]), int(c["birds"]), round(float(c["total_kg"]), 1)), c)
+        inserted = updated = 0
+        for r in body.rows or []:
+            if body.entity and r.get("entity") and r["entity"] != body.entity:
+                continue
+            k = (norm_shed(r["shed"]), int(r["birds"]), round(float(r["total_kg"]), 1))
+            match = index.get(k)
+            if match:
+                await db.catches.update_one({"id": match["id"]}, {"$set": {"date": r["date"], "age": r.get("age")}})
+                updated += 1
+                continue
+            doc = {"id": new_id(), "batch_id": batch_id, "user_id": user["id"], "date": r["date"], "grower": "",
+                   "shed": norm_shed(r["shed"]), "age": r.get("age"), "birds": int(r["birds"]), "estimate": None,
+                   "actual": r.get("actual"), "total_kg": float(r["total_kg"]), "source": "mtech", "created_at": now_iso()}
+            await db.catches.insert_one(doc)
+            index[k] = doc
+            inserted += 1
+        if upd:
+            await db.batches.update_one({"id": batch_id, "user_id": user["id"]}, {"$set": upd})
+        return {"ok": True, "inserted": inserted, "updated": updated}
     else:
         raise HTTPException(400, "Unknown import type")
     if upd:

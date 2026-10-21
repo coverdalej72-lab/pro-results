@@ -49,11 +49,36 @@ const FeedSummary = ({ r, entity, setEntity }) => {
   );
 };
 
+const PickupSummary = ({ r, entity }) => {
+  const rows = r.rows.filter((x) => !entity || x.entity === entity);
+  const birds = rows.reduce((a, x) => a + x.birds, 0);
+  const kg = rows.reduce((a, x) => a + x.total_kg, 0);
+  return (
+    <div className="overflow-x-auto">
+      <div className="text-xs text-slate-500 mb-2" data-testid="mtech-pickup-totals">{rows.length} shed pickups · {fmtInt(birds)} birds · {fmtInt(Math.round(kg))} kg · ages moved back 1 day to match the weighbridge</div>
+      <table className="w-full text-xs">
+        <thead className="text-slate-400 uppercase text-[10px]"><tr><th className="text-left py-1">Date</th><th className="text-left">Shed</th><th className="text-right">Age</th><th className="text-right">Birds</th><th className="text-right">Kg</th><th className="text-right">Avg</th></tr></thead>
+        <tbody>
+          {rows.map((x) => (
+            <tr key={`${x.date}-${x.shed}`} className="border-t" data-testid={`mtech-pickup-row-${x.date}-${x.shed}`}>
+              <td className="py-1">{x.date}</td><td className="font-bold">{x.shed}</td>
+              <td className="text-right font-num">{x.age}</td><td className="text-right font-num">{fmtInt(x.birds)}</td>
+              <td className="text-right font-num">{fmtInt(x.total_kg)}</td><td className="text-right font-num">{x.actual}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const TITLES = { flock: "Flock Record Card", feed: "Farm Feed Transactions", pickup: "Grower Pickup Report" };
+
 const FileResult = ({ r, entity, setEntity, onApply, applied, busy }) => (
   <div className="rounded-xl border p-4 space-y-3 rise" data-testid={`mtech-result-${r.type}`}>
     <div className="flex items-center justify-between gap-2">
       <div>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">{r.type === "flock" ? "Flock Record Card" : "Farm Feed Transactions"}</div>
+        <div className="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">{TITLES[r.type]}</div>
         <div className="text-sm font-semibold text-[#0F2942]">{r.filename}{r.entity ? ` · Entity ${r.entity}` : ""}</div>
       </div>
       {applied ? (
@@ -64,7 +89,7 @@ const FileResult = ({ r, entity, setEntity, onApply, applied, busy }) => (
         </Button>
       )}
     </div>
-    {r.type === "flock" ? <FlockSummary r={r} /> : <FeedSummary r={r} entity={entity} setEntity={setEntity} />}
+    {r.type === "flock" ? <FlockSummary r={r} /> : r.type === "pickup" ? <PickupSummary r={r} entity={r.entity} /> : <FeedSummary r={r} entity={entity} setEntity={setEntity} />}
   </div>
 );
 
@@ -89,8 +114,9 @@ export const MtechImport = ({ open, onOpenChange, batch, onSaved }) => {
     }
     const flock = out.find((r) => r.type === "flock");
     const feed = out.find((r) => r.type === "feed");
+    const want = batch.entity || flock?.entity;
+    out.filter((r) => r.type === "pickup").forEach((r) => { r.entity = r.entities.includes(want) ? want : r.entities[0]; });
     if (feed) {
-      const want = batch.entity || flock?.entity;
       setEntity(feed.entities.find((e) => e.entity === want)?.entity || feed.entities[0]?.entity || "");
     }
     setResults(out);
@@ -102,10 +128,12 @@ export const MtechImport = ({ open, onOpenChange, batch, onSaved }) => {
     setBusy(`apply-${i}`);
     const body = r.type === "flock"
       ? { type: "flock", entity: r.entity, sheds: r.sheds }
-      : { type: "feed", entity, deliveries: r.entities.find((e) => e.entity === entity).deliveries };
+      : r.type === "pickup"
+        ? { type: "pickup", entity: r.entity, rows: r.rows }
+        : { type: "feed", entity, deliveries: r.entities.find((e) => e.entity === entity).deliveries };
     try {
-      await api.post(`/batches/${batch.id}/mtech`, body);
-      toast.success(r.type === "flock" ? "Placements and daily morts imported" : "Feed deliveries imported");
+      const { data } = await api.post(`/batches/${batch.id}/mtech`, body);
+      toast.success(r.type === "flock" ? "Placements and daily morts imported" : r.type === "pickup" ? `Pickups imported: ${data.inserted} new, ${data.updated} already there (dates and ages updated)` : "Feed deliveries imported");
       setApplied({ ...applied, [i]: true });
       onSaved();
     } catch (e) {
@@ -119,11 +147,11 @@ export const MtechImport = ({ open, onOpenChange, batch, onSaved }) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto" data-testid="mtech-import-dialog">
         <DialogHeader><DialogTitle className="font-display text-2xl">Import from MTech</DialogTitle></DialogHeader>
-        <p className="text-sm text-slate-500 -mt-2">Upload the Flock Record Card (placements, daily morts, culls, weights) and/or Farm Feed Transactions PDFs. Importing again replaces the earlier MTech data for this batch.</p>
+        <p className="text-sm text-slate-500 -mt-2">Upload the Flock Record Card (placements, daily morts, culls, weights), Farm Feed Transactions and/or Grower Pickup Report (catches) PDFs. Catches already in the batch are not doubled up.</p>
         <label className="flex flex-col items-start gap-2 border-2 border-dashed border-slate-300 rounded-xl p-6 cursor-pointer hover:border-[#D4AF37] transition-colors grain" data-testid="mtech-dropzone">
           {busy === "parse" ? <Loader2 className="animate-spin text-[#0F2942]" /> : <FileUp className="text-[#0F2942]" />}
           <span className="font-semibold text-[#0F2942]">{busy === "parse" ? "Reading PDFs…" : "Choose MTech PDF files"}</span>
-          <span className="text-xs text-slate-500">You can pick both files at once.</span>
+          <span className="text-xs text-slate-500">You can pick all three files at once.</span>
           <input type="file" accept="application/pdf" multiple className="hidden" onChange={(e) => onFiles([...e.target.files])} data-testid="mtech-file-input" />
         </label>
         <div className="space-y-3">
