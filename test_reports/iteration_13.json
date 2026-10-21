@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 13. Backend: 10 of 11 tests passed. The empty-date pickup row is a real bug. Pasting 3 catches with the wrong date/age and then importing the MTech pickup gave inserted 27 / updated 3, with 30 catches in total and no duplicates. The matched rows got the corrected date/age and source='mtech'. A re-import gave 0 new / 30 updated. Malformed rows return 422: missing birds, missing total_kg, bad date, missing date, birds=0, non-numeric birds. Integrator is lowercased on create ('Baiada' -> 'baiada') and on update ('  INGHAMS ' -> 'inghams'). UI at 1920px: the batch view has 3 tabs (batch-tab-overview is the default and active, plus catches and daily). The old sheds/results/feed testids are gone. batch-overview shows all 3 sections on one page. The placement input saves with a toast, the All caught checkbox toggles, and feed add/delete works. The header eyebrow shows 'BAIADA' (uppercase via CSS), not 'undefined'. The MTech dialog pickup preview shows all Avg values to 2 decimals. Importing gave the toast '29 new, 1 already there'. Re-selecting the same file re-parsed and re-importing gave '0 new, 30 already there'. The Shed 2 card shows the corrected 2026-10-21/43 row. The home embedded view also has the overview tab. Mobile 390px: scrollWidth equals clientWidth (390) on both home and the batch page, so there is no horizontal overflow. All TEST_ data was cleaned up and owner data was not touched.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/batches/{id}/mtech (pickup)", "issue": "A row with date \"\" passes PickupRow validation because iso_date('') returns None, so the catch is stored with date=null. After that, GET /api/batches/{id}/results returns 500 (TypeError '<' between str and None in compute_results min(cdates), server.py ~line 512), and the whole batch can no longer be viewed. Fix: make PickupRow.date required and non-empty (raise ValueError when iso_date returns None), and/or filter out None dates in cdates in compute_results. CatchRow has the same risk if its date can be empty."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Feed summary", "issues": ["'Left in silos' shows '-0 kg' (negative zero). Normalise with Math.abs or add +0."]},
+      {"screen": "Feed form", "issues": ["Uses the native browser date picker (input type=date) instead of the shadcn calendar. Low priority."]},
+      {"screen": "Mobile 390px tabs", "issues": ["The 'Morts' tab is partly cut off at the right edge of the scrollable tab list. It still works, but it is hard to see that the list scrolls."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_pickup_dedupe_validation.py", "/app/test_reports/pytest/pytest_it13.xml"],
+  "action_items": [
+    "Reject empty-string date in PickupRow (and CatchRow), and make compute_results ignore None dates so one bad row cannot 500 the batch results",
+    "Optional: fix '-0 kg' in the feed summary 'Left in silos'"
+  ],
+  "critical_code_review_comments": [
+    "PickupRow _d validator: iso_date returns None for '' or None, which turns a required str field into None. Raise instead.",
+    "mtech_apply pickup index: a matched catch stays in the index, so two rows in one import with the same shed+birds+kg on different dates both update the same catch (unlikely, but it silently loses a catch).",
+    "server.py is 1028 lines. Consider splitting it into routers/modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_pickup_dedupe_validation.py"],
+  "success_rate": {"backend": "91% (10/11)", "frontend": "100%"},
+  "seed_data_creation": "TEST_ users/farms/batches created and deleted (2 users, 1 farm, 1 batch, 30 catches cleaned). Owner data untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_pickup_dedupe_validation.py with REACT_APP_BACKEND_URL exported. test_empty_date_row should pass once the empty-date fix is in. For the UI, run tests/ui_pickup_setup.py, set localStorage pr_token, and open /batches/{id}. The overview testids are batch-tab-overview, batch-overview and overview-section-{sheds,results,feed}."
+}

@@ -131,9 +131,13 @@ export const MtechImport = ({ open, onOpenChange, batch, onSaved }) => {
       : r.type === "pickup"
         ? { type: "pickup", entity: r.entity, rows: r.rows }
         : { type: "feed", entity, deliveries: r.entities.find((e) => e.entity === entity).deliveries };
+    if (r.type === "pickup" && !window.confirm("Replace all catches in this batch with the MTech pickup report?")) {
+      setBusy("");
+      return;
+    }
     try {
       const { data } = await api.post(`/batches/${batch.id}/mtech`, body);
-      toast.success(r.type === "flock" ? "Placements and daily morts imported" : r.type === "pickup" ? `Pickups imported: ${data.inserted} new, ${data.updated} already there (dates and ages updated)` : "Feed deliveries imported");
+      toast.success(r.type === "flock" ? "Placements and daily morts imported" : r.type === "pickup" ? `Catches replaced with MTech pickups: ${data.inserted} rows (${data.replaced} old rows removed, estimates kept on ${data.kept_estimates})` : "Feed deliveries imported");
       setApplied({ ...applied, [i]: true });
       onSaved();
     } catch (e) {
@@ -147,7 +151,7 @@ export const MtechImport = ({ open, onOpenChange, batch, onSaved }) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto" data-testid="mtech-import-dialog">
         <DialogHeader><DialogTitle className="font-display text-2xl">Import from MTech</DialogTitle></DialogHeader>
-        <p className="text-sm text-slate-500 -mt-2">Upload the Flock Record Card (placements, daily morts, culls, weights), Farm Feed Transactions and/or Grower Pickup Report (catches) PDFs. Catches already in the batch are not doubled up.</p>
+        <p className="text-sm text-slate-500 -mt-2">Upload the Flock Record Card (placements, daily morts, culls, weights), Farm Feed Transactions and/or Grower Pickup Report (catches) PDFs. The pickup report replaces all catches in this batch with MTech's figures, so wrong dates and double entries are fixed. Estimates from pasted emails are kept.</p>
         <label className="flex flex-col items-start gap-2 border-2 border-dashed border-slate-300 rounded-xl p-6 cursor-pointer hover:border-[#D4AF37] transition-colors grain" data-testid="mtech-dropzone">
           {busy === "parse" ? <Loader2 className="animate-spin text-[#0F2942]" /> : <FileUp className="text-[#0F2942]" />}
           <span className="font-semibold text-[#0F2942]">{busy === "parse" ? "Reading PDFs…" : "Choose MTech PDF files"}</span>

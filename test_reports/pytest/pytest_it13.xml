@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="11" time="3.130" timestamp="2026-10-21T12:28:52.315548+00:00" hostname="agent-env-60b05fc4-810e-4695-9f9a-4c5ccc4fe308"><testcase classname="tests.test_pickup_dedupe_validation" name="test_integrator_lowercased_on_create" time="1.243" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_integrator_lowercased_on_update" time="0.242" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_paste_then_pickup_corrects_no_dupes" time="0.331" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_reimport_zero_new" time="0.182" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_malformed_row_422[row0]" time="0.076" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_malformed_row_422[row1]" time="0.089" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_malformed_row_422[row2]" time="0.067" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_malformed_row_422[row3]" time="0.065" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_malformed_row_422[row4]" time="0.091" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_malformed_row_422[row5]" time="0.075" /><testcase classname="tests.test_pickup_dedupe_validation" name="test_empty_date_row" time="0.300"><failure message="requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)">/root/.venv/lib/python3.11/site-packages/requests/models.py:1116: in json
+    return complexjson.loads(self.text, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/__init__.py:346: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/decoder.py:337: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/decoder.py:355: in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+E   json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+During handling of the above exception, another exception occurred:
+tests/test_pickup_dedupe_validation.py:107: in test_empty_date_row
+    cs = catches(s, bid)
+         ^^^^^^^^^^^^^^^
+tests/test_pickup_dedupe_validation.py:34: in catches
+    return s.get(f"{API}/batches/{bid}/results").json()["catches"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/models.py:1120: in json
+    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+E   requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)</failure></testcase></testsuite></testsuites>

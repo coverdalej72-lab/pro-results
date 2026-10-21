@@ -296,7 +296,7 @@ class PickupRow(BaseModel):
     total_kg: float = Field(gt=0)
     actual: Optional[float] = None
 
-    _d = field_validator("date")(lambda cls, v: iso_date(v))
+    _d = field_validator("date")(lambda cls, v: required_date(v))
 
 
 class MtechApplyIn(BaseModel):
@@ -307,8 +307,17 @@ class MtechApplyIn(BaseModel):
     rows: Optional[List[PickupRow]] = None
 
 
+def required_date(v):
+    d = iso_date(v)
+    if not d:
+        raise ValueError("Date is required")
+    return d
+
+
 class CatchRow(BaseModel):
     date: str
+
+    _d = field_validator("date")(lambda cls, v: required_date(v))
     shed: str
     age: Optional[float] = None
     birds: int
@@ -485,7 +494,7 @@ async def compute_results(batch, farm):
     liv = (placed - dead) / placed * 100 if placed else None
     epef = (liv * avg_wt / (avg_age * fcr) * 100) if (liv and avg_wt and avg_age and fcr) else None
     gain = (avg_wt * 1000 / avg_age) if (avg_wt and avg_age) else None
-    cdates = [c["date"] for c in catches]
+    cdates = [c["date"] for c in catches if c.get("date")]
 
     # daily cumulative mortality series
     by_date = {}
@@ -918,25 +927,28 @@ async def mtech_apply(batch_id: str, body: MtechApplyIn, user=Depends(get_curren
         index = {}
         for c in existing:
             index.setdefault((norm_shed(c["shed"]), int(c["birds"]), round(float(c["total_kg"]), 1)), c)
-        inserted = updated = 0
+        docs, seen = [], set()
         for r in [x.model_dump() for x in body.rows or []]:
             if body.entity and r.get("entity") and r["entity"] != body.entity:
                 continue
             k = (norm_shed(r["shed"]), int(r["birds"]), round(float(r["total_kg"]), 1))
-            match = index.get(k)
-            if match:
-                await db.catches.update_one({"id": match["id"]}, {"$set": {"date": r["date"], "age": r.get("age"), "actual": r.get("actual") or match.get("actual"), "source": "mtech"}})
-                updated += 1
+            if k in seen:
                 continue
-            doc = {"id": new_id(), "batch_id": batch_id, "user_id": user["id"], "date": r["date"], "grower": "",
-                   "shed": norm_shed(r["shed"]), "age": r.get("age"), "birds": int(r["birds"]), "estimate": None,
-                   "actual": r.get("actual"), "total_kg": float(r["total_kg"]), "source": "mtech", "created_at": now_iso()}
-            await db.catches.insert_one(doc)
-            index[k] = doc
-            inserted += 1
+            seen.add(k)
+            old = index.get(k) or {}
+            docs.append({"id": new_id(), "batch_id": batch_id, "user_id": user["id"], "date": r["date"],
+                         "grower": old.get("grower", ""), "shed": norm_shed(r["shed"]), "age": r.get("age"),
+                         "birds": int(r["birds"]), "estimate": old.get("estimate"),
+                         "actual": r.get("actual") or old.get("actual"), "total_kg": float(r["total_kg"]),
+                         "source": "mtech", "created_at": now_iso()})
+        if not docs:
+            raise HTTPException(400, "No pickups found for this batch in the report")
+        await db.catches.delete_many({"batch_id": batch_id})
+        await db.catches.insert_many(docs)
         if upd:
             await db.batches.update_one({"id": batch_id, "user_id": user["id"]}, {"$set": upd})
-        return {"ok": True, "inserted": inserted, "updated": updated}
+        return {"ok": True, "inserted": len(docs), "replaced": len(existing),
+                "kept_estimates": sum(1 for d in docs if d["estimate"] is not None)}
     else:
         raise HTTPException(400, "Unknown import type")
     if upd:

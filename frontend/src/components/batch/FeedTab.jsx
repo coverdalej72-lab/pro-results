@@ -69,7 +69,7 @@ export const FeedTab = ({ data, onChange }) => {
             <div key={t} className="flex justify-between text-sm"><span className="text-slate-300">{t}</span><span className="font-num">{fmtInt(kg)} kg</span></div>
           ))}
           <div className="border-t border-white/20 pt-2 flex justify-between"><span>Delivered</span><span className="font-num font-bold" data-testid="feed-total-delivered">{fmtInt(totals.feed_delivered)} kg</span></div>
-          <div className="flex justify-between text-sm"><span className="text-slate-300">Left in silos</span><span className="font-num">−{fmtInt(totals.closing_feed_kg)} kg</span></div>
+          <div className="flex justify-between text-sm"><span className="text-slate-300">Left in silos</span><span className="font-num">{totals.closing_feed_kg ? `−${fmtInt(totals.closing_feed_kg)}` : "0"} kg</span></div>
           <div className="flex justify-between text-lg"><span className="text-[#D4AF37]">Feed used</span><span className="font-num font-bold" data-testid="feed-total-used">{fmtInt(totals.feed_used)} kg</span></div>
         </div>
         <div className="text-xs text-slate-400 mt-4">Set feed left in silos at the end via Edit batch.</div>
