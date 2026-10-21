@@ -168,7 +168,8 @@ class TestResults:
         fcr = 40000 / kg
         assert abs(t["fcr"] - fcr) < 0.001
         assert abs(t["cfcr"] - (fcr + (2.5 - kg / birds) * 0.3125)) < 0.001
-        assert abs(t["cage"] - (43 * 4224 + 41 * 4100) / birds) < 0.01
+        # Baiada correct age: avg_age - (avg_wt - std) / cage_gain (default 0.074)
+        assert abs(t["cage"] - ((43 * 4224 + 41 * 4100) / birds - (kg / birds - 2.5) / 0.074)) < 0.01
         assert t["morts"] == 25  # 20 (shed 2 overridden) + 5
         s2 = next(s for s in res["sheds"] if s["label"] == "2")
         assert s2["morts"] == 20 and abs(s2["avg_weight"] - 11711 / 4224) < 0.001

@@ -21,7 +21,7 @@ const Box = ({ title, sub, children, testId, empty }) => (
   </div>
 );
 
-const lines = (rows, key) => rows.filter((r) => !key || r[key].length).map((r, i) => (
+const lines = (rows, key) => rows.map((r, i) => ({ r, i })).filter(({ r }) => !key || r[key].length).map(({ r, i }) => (
   <Line key={r.id} type="monotone" dataKey={r.id} name={r.is_current ? `${r.name} (this batch)` : r.name} connectNulls dot={false}
     stroke={r.is_current ? "#B8860B" : SHADES[i % SHADES.length]} strokeWidth={r.is_current ? 4 : 1.6} strokeOpacity={r.is_current ? 1 : 0.7} />
 ));
@@ -29,19 +29,19 @@ const lines = (rows, key) => rows.filter((r) => !key || r[key].length).map((r, i
 export const OverlayCharts = ({ batchId }) => {
   const [rows, setRows] = useState(null);
   useEffect(() => {
-    api.get("/analytics/overlay", { params: batchId ? { batch_id: batchId } : {} }).then((r) => setRows(r.data));
+    api.get("/analytics/overlay", { params: batchId ? { batch_id: batchId } : {} }).then((r) => setRows(r.data)).catch(() => setRows([]));
   }, [batchId]);
   if (!rows) return null;
   if (!rows.length) return <div className="text-sm text-slate-400" data-testid="overlay-empty">No batches in the last 12 months yet.</div>;
 
   const mort = merge(rows, "mort", "pct");
   const weight = merge(rows, "weight", "w");
-  const results = rows.map((r) => ({ name: r.name, current: r.is_current, FCR: r.totals.fcr, CFCR: r.totals.cfcr, "Avg wt": r.totals.avg_weight, Liveability: r.totals.liveability_pct }));
+  const results = rows.map((r) => ({ name: r.name, current: r.is_current, FCR: r.totals.fcr, CFCR: r.totals.cfcr, "Avg wt": r.totals.avg_weight || null, Liveability: r.totals.caught ? r.totals.liveability_pct : null }));
   const sub = `${rows.length} batch${rows.length === 1 ? "" : "es"} placed in the last 12 months`;
 
   return (
     <div className="grid lg:grid-cols-2 gap-4" data-testid="overlay-charts">
-      <Box title="Cumulative mortality % by age" sub={sub} testId="overlay-mortality">
+      <Box title="Cumulative mortality % by age" sub={sub} testId="overlay-mortality" empty={mort.length ? null : "Import MTech flock cards or log morts to see mortality by age"}>
         <LineChart data={mort}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis dataKey="age" fontSize={11} label={{ value: "Age (days)", position: "insideBottom", offset: -2, fontSize: 11 }} />

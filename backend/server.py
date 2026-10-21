@@ -323,6 +323,8 @@ async def own_farm(farm_id, user):
 
 async def own_batch(batch_id, user):
     b = await db.batches.find_one({"id": batch_id, "user_id": user["id"]}, {"_id": 0})
+    if not b:
+        raise HTTPException(404, "Batch not found")
     return b
 
 
@@ -569,7 +571,7 @@ async def create_batch(body: BatchIn, user=Depends(get_current_user)):
 async def update_batch(batch_id: str, body: BatchIn, user=Depends(get_current_user)):
     await own_batch(batch_id, user)
     await own_farm(body.farm_id, user)
-    await db.batches.update_one({"id": batch_id}, {"$set": body.model_dump()})
+    await db.batches.update_one({"id": batch_id, "user_id": user["id"]}, {"$set": body.model_dump()})
     return await own_batch(batch_id, user)
 
 
@@ -578,7 +580,7 @@ async def delete_batch(batch_id: str, user=Depends(get_current_user)):
     await own_batch(batch_id, user)
     for coll in (db.daily_logs, db.feed_deliveries, db.catches):
         await coll.delete_many({"batch_id": batch_id})
-    await db.batches.delete_one({"id": batch_id})
+    await db.batches.delete_one({"id": batch_id, "user_id": user["id"]})
     return {"ok": True}
 
 
@@ -853,7 +855,7 @@ async def mtech_parse(file: UploadFile = File(...), user=Depends(get_current_use
 
 @api.post("/batches/{batch_id}/mtech")
 async def mtech_apply(batch_id: str, body: MtechApplyIn, user=Depends(get_current_user)):
-    b = await own_batch(batch_id, user)
+    b = await live_batch(batch_id, user)
     upd = {}
     if body.entity:
         upd["entity"] = body.entity
@@ -887,7 +889,7 @@ async def mtech_apply(batch_id: str, body: MtechApplyIn, user=Depends(get_curren
     else:
         raise HTTPException(400, "Unknown import type")
     if upd:
-        await db.batches.update_one({"id": batch_id}, {"$set": upd})
+        await db.batches.update_one({"id": batch_id, "user_id": user["id"]}, {"$set": upd})
     return {"ok": True}
 
 

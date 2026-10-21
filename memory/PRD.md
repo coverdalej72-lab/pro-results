@@ -32,6 +32,8 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 
 - Baiada settlement formulas derived from user's 2601 sheet (all numbers match): CFCR = FCR + (2.45 − avg wt) × 0.27; Correct age = avg age − (avg wt − 2.45)/0.074; settled morts = placed − caught; variance = card morts − settled; 7-day mort %; Settlement summary card on Results (iteration_7)
 
+- Past batch import: "Add past result" on Batches – upload Baiada result sheet (photo/PDF, Gemini reads) or type numbers; stored as closed summary batch; included in analytics & 12-month overlay (iterations 8-9)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve

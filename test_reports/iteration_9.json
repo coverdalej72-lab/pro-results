@@ -1,0 +1,40 @@
+{
+  "summary": "Retested the iteration_8 fixes for importing past Baiada results. All 7 requested items pass. I found one CRITICAL regression and fixed it: own_batch() no longer raised 404 when the batch was missing or belonged to another user, because the 'raise' line was dropped when live_batch() was added. Before my fix, GET results for a missing or foreign batch returned 500, and writes to a missing batch returned 500. Worse, DELETE /api/batches/{id} and PUT /api/batches/{id} on another user's batch would go ahead: delete_batch and update_batch filter only by id, not user_id, and a PUT only needs the caller to own the farm_id in the body. I restored the 404 and added a cross-user regression test. After the fix: 36/36 pass in the history suites and 88/88 in the full backend suite (one stale cage assertion updated). UI checks with the 2601 sheet and real Gemini all pass.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "own_batch() used by GET results, PUT/DELETE /api/batches/{id}, daily/feed/catches, mtech", "issue": "REGRESSION (fixed by testing agent): the 404 raise was removed, so it returned None. Missing or foreign batch ids gave 500 on reads. PUT and DELETE could change or delete ANOTHER user's batch (IDOR), because those updates filter only by id. The 404 is restored in server.py and covered by test_cross_user_batch_access_404.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/batches/{id}/mtech", "issue": "Still uses own_batch, not live_batch, so an MTech flock/feed import can still write logs and feed to an imported (summary) batch, and those writes are ignored. Consider using live_batch here."},
+      {"endpoint": "iso_date()", "issue": "It parses str(v)[:10], so '2026-03-20garbage' is accepted and silently cut to 2026-03-20. Harmless, but not strict."},
+      {"endpoint": "delete_batch/update_batch", "issue": "For defence in depth, add user_id to the update_one/delete_one filters so one missing check can't become an IDOR again."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "OverlayCharts", "issue": "api.get('/analytics/overlay') has no catch, so on error the charts silently render nothing.", "affected_selectors": ["[data-testid=overlay-charts]"]}
+    ],
+    "design_issues": [
+      {"screen": "History import dialog", "issues": ["Dates still use the native input type=date, shown mm/dd/yyyy in en-US browsers, not a shadcn Calendar. Australian users expect dd/mm/yyyy."]},
+      {"screen": "OverlayCharts", "issues": ["Line colours come from the index after filtering, so the same batch can get a different colour in the mortality chart and the weight chart.", "If every batch is a summary batch, the mortality chart shows empty axes with no 'no data' message (the weight chart does show one).", "In the 'Avg weight & liveability' chart, a live batch with no catches is plotted at 0 kg, not left out."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_history_validation.py", "/app/backend/tests/test_history_import.py", "/app/backend/tests/test_pro_results.py", "/app/test_reports/pytest/pytest_iter9.xml", "/app/test_reports/pytest/pytest_all_iter9.xml"],
+  "action_items": [
+    "Review the own_batch 404 restore in server.py (testing agent fix) and add user_id to the delete_batch/update_batch filters.",
+    "Use live_batch in POST /batches/{id}/mtech so summary batches can't take MTech data.",
+    "Optional: shadcn date picker (dd/mm/yyyy) in HistoryImport; add a catch to the OverlayCharts fetch; give each batch a stable colour across charts."
+  ],
+  "critical_code_review_comments": [
+    "The own_batch change that only returns the doc was a silent security regression. Keep ownership checks raising, and make the existing pytest suite (test_history_import::test_other_user_cannot_read caught this) part of the routine run.",
+    "HistoryIn uses field_validator with a lambda; it works, but a named classmethod is clearer."
+  ],
+  "updated_files": ["/app/backend/server.py (own_batch: restored raise HTTPException(404))", "/app/backend/tests/test_history_validation.py (new)", "/app/backend/tests/test_pro_results.py (cage assertion updated to the Baiada correct-age formula)"],
+  "success_rate": {"backend": "100% after fix (88/88; 3 failed before the own_batch fix)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Only TEST_ users, farms and batches. All removed afterwards (12 test users plus their farms and batches). Owner data not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `REACT_APP_BACKEND_URL=... pytest backend/tests/` (88 tests, ~30s, includes live Gemini). test_history_validation.py covers date/number validation, overlay tolerance of bad legacy dates (inserted directly into Mongo), 400s on summary-batch writes, and cross-user 404s. UI: ui_history_setup.py prints email, token and farm_id; set localStorage pr_token. Mocking /api/history/parse with page.route is a fast way to test the HistoryImport merge and date-normalisation logic.",
+  "rca of the issue": "own_batch previously had `if not b: raise HTTPException(404)`. When live_batch() was added, which calls own_batch and checks summary, the raise was deleted. live_batch then called b.get on None, giving a 500. batch_results read b['farm_id'], giving a 500. delete_batch and update_batch ignore the return value and run delete_one/update_one({'id': batch_id}) with no user filter, so any logged-in user could delete or overwrite any batch by id. Reproduce on the old code: user B DELETEs user A's batch id and gets 200. Fix: restore the 404 raise (done)."
+}
