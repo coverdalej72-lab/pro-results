@@ -68,7 +68,7 @@ export default function Login() {
               <Label>Password</Label>
               <div className="relative mt-1">
                 <Input className="h-12 pr-12" type={show ? "text" : "password"} required minLength={6} value={form.password} onChange={set("password")} data-testid="auth-password-input" />
-                <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F2942]" data-testid="auth-toggle-password-btn" aria-label="Show password">
+                <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0F2942]" data-testid="auth-toggle-password-btn" aria-label={show ? "Hide password" : "Show password"}>
                   {show ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>

@@ -118,6 +118,9 @@ async def login(body: LoginIn, request: Request, response: Response):
     att = await db.login_attempts.find_one({"identifier": ident})
     if att and att.get("count", 0) >= 5 and att.get("locked_until") and att["locked_until"] > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
+    if att and att.get("locked_until") and att["locked_until"] <= now_iso():
+        await db.login_attempts.delete_many({"identifier": ident})
+        att = None
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(body.password, user["password_hash"]):
         count = (att.get("count", 0) if att else 0) + 1

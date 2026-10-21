@@ -1,0 +1,31 @@
+{
+  "summary": "Retested the sign-in fix ('i cant sign in to test') in the browser. All 6 requested flows pass. (1) The owner coverdalej72@gmail.com / ProResults2026! signs in at /login and lands on the dashboard (desktop 1920). On mobile 390 the owner was only tested with storage blocked, and that also worked. (2) With Storage.prototype setItem/getItem/removeItem made to throw, and cookies also cleared after login, sign-in still works. The dashboard loads and /api/farms and /api/batches return 200 using the in-memory Bearer token. (3) An email with leading/trailing spaces and mixed case signs in, for both the owner and a TEST_ user. (4) A wrong password on a TEST_ user shows the inline auth-error 'Invalid email or password' and a sonner toast. The show-password toggle switches the input type from password to text. The error clears after a successful sign-in. (5) Registering a TEST_ user lands on the dashboard; logout goes to /login and stays there after a reload. (6) The session persists across a reload when storage is available (pr_token is in localStorage). Backend: the email-only lockout now works behind the ingress (5 fails give 401, the 6th gives 429, and the correct password is also blocked with 429 while locked).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "When the 15-minute lock expires, the count is not reset. It stays at 5 or more, so the next wrong password re-locks the account for another 15 minutes straight away (1 strike instead of 5). Fix: when locked_until is in the past, reset count to 0 before adding the new failure."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Login", "issues": ["The password toggle aria-label always says 'Show password', even when the password is visible. Make it say 'Hide password' when shown."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: reset login_attempts count when the lock has expired",
+    "Optional: switch the toggle aria-label between Show and Hide password"
+  ],
+  "critical_code_review_comments": [
+    "When storage is blocked, the token lives only in memory, so a page reload logs the user out unless the httpOnly cookie works (third-party cookies may be blocked in an embedded preview). This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% of lockout check", "frontend": "100% (6/6 flows)"},
+  "test_credentials": "Owner coverdalej72@gmail.com / ProResults2026! works. No wrong-password attempts were made on the owner account.",
+  "seed_data_creation": "None kept. The TEST_ users were deleted and db.login_attempts was cleared.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Simulate blocked storage with add_init_script that overrides Storage.prototype methods so they throw. Use page.context.clear_cookies() after login to prove the Bearer token comes from memory. Mobile nav testids: mobile-nav-dashboard/farms/batches/analytics; logout-btn."
+}
