@@ -10,6 +10,7 @@ import Farms from "./pages/Farms";
 import Batches from "./pages/Batches";
 import BatchDetail from "./pages/BatchDetail";
 import Analytics from "./pages/Analytics";
+import Settings from "./pages/Settings";
 
 const Protected = ({ children }) => {
   const { user } = useAuth();
@@ -35,6 +36,7 @@ function App() {
           <Route path="/batches" element={<Protected><Batches /></Protected>} />
           <Route path="/batches/:id" element={<Protected><BatchDetail /></Protected>} />
           <Route path="/analytics" element={<Protected><Analytics /></Protected>} />
+          <Route path="/settings" element={<Protected><Settings /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

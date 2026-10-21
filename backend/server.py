@@ -20,6 +20,9 @@ from html import escape
 from email_service import send_email
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File
 from mtech import parse_mtech
+from storage import put_object, get_object, init_storage, APP_NAME
+from starlette.concurrency import run_in_threadpool
+import io
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -76,7 +79,9 @@ def set_auth_cookies(response: Response, user):
 
 
 def public_user(u):
-    return {"id": u["id"], "email": u["email"], "name": u.get("name", ""), "role": u.get("role", "grower")}
+    return {"id": u["id"], "email": u["email"], "name": u.get("name", ""), "role": u.get("role", "grower"),
+            "business_name": u.get("business_name", ""), "integrator": u.get("integrator", "baiada"),
+            "has_background": bool(u.get("background_path"))}
 
 
 async def get_current_user(request: Request):
@@ -222,6 +227,76 @@ async def reset_password(body: ResetIn):
 @api.get("/auth/me")
 async def me(user=Depends(get_current_user)):
     return public_user(user)
+
+
+class ProfileIn(BaseModel):
+    name: str = ""
+    business_name: str = ""
+    integrator: str = "baiada"
+    apply_to_farms: bool = False
+
+    @field_validator("integrator")
+    @classmethod
+    def _i(cls, v):
+        v = (v or "").strip().lower()
+        if v not in ("baiada", "inghams", "other"):
+            raise ValueError("Integrator must be Baiada, Inghams or Other")
+        return v
+
+
+@api.put("/profile")
+async def update_profile(body: ProfileIn, user=Depends(get_current_user)):
+    await db.users.update_one({"id": user["id"]}, {"$set": {"name": body.name.strip()[:80],
+                               "business_name": body.business_name.strip()[:120], "integrator": body.integrator}})
+    if body.apply_to_farms:
+        await db.farms.update_many({"user_id": user["id"]}, {"$set": {"integrator": body.integrator}})
+    return public_user(await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0}))
+
+
+@api.post("/profile/background")
+async def upload_background(file: UploadFile = File(...), user=Depends(get_current_user)):
+    from PIL import Image
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(400, "Photo is too large (max 15 MB)")
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.thumbnail((2400, 2400))
+        buf = io.BytesIO()
+        im.convert("RGB").save(buf, "JPEG", quality=82, optimize=True)
+    except Exception:
+        raise HTTPException(400, "Please upload a JPG, PNG or WEBP photo")
+    path = f"{APP_NAME}/uploads/{user['id']}/{new_id()}.jpg"
+    try:
+        res = await run_in_threadpool(put_object, path, buf.getvalue(), "image/jpeg")
+    except Exception:
+        logger.exception("Background upload failed")
+        raise HTTPException(502, "Could not save the photo, please try again")
+    await db.files.update_many({"user_id": user["id"], "kind": "background"}, {"$set": {"is_deleted": True}})
+    await db.files.insert_one({"id": new_id(), "user_id": user["id"], "kind": "background", "storage_path": res["path"],
+                               "original_filename": file.filename, "content_type": "image/jpeg",
+                               "size": res.get("size"), "is_deleted": False, "created_at": now_iso()})
+    await db.users.update_one({"id": user["id"]}, {"$set": {"background_path": res["path"]}})
+    return {"ok": True}
+
+
+@api.get("/profile/background")
+async def get_background(user=Depends(get_current_user)):
+    path = user.get("background_path")
+    if not path:
+        raise HTTPException(404, "No background photo")
+    try:
+        data, _ = await run_in_threadpool(get_object, path)
+    except Exception:
+        raise HTTPException(404, "Background photo not found")
+    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@api.delete("/profile/background")
+async def delete_background(user=Depends(get_current_user)):
+    await db.files.update_many({"user_id": user["id"], "kind": "background"}, {"$set": {"is_deleted": True}})
+    await db.users.update_one({"id": user["id"]}, {"$unset": {"background_path": ""}})
+    return {"ok": True}
 
 
 # ---------------- Models ----------------
@@ -1016,6 +1091,10 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup():
+    try:
+        await run_in_threadpool(init_storage)
+    except Exception:
+        logger.exception("Storage init failed")
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
     await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)

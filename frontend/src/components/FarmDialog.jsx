@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { api, errMsg } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -13,9 +14,10 @@ const blank = { name: "", integrator: "baiada", sheds: [{ label: "1", area_m2: "
 export const FarmDialog = ({ open, onOpenChange, farm, onSaved }) => {
   const [f, setF] = useState(blank);
   const [count, setCount] = useState("");
+  const { user } = useAuth();
   useEffect(() => {
-    if (open) setF(farm ? { ...farm, cage_gain: farm.cage_gain ?? 0.074, target_fcr: farm.target_fcr ?? "" } : blank);
-  }, [open, farm]);
+    if (open) setF(farm ? { ...farm, cage_gain: farm.cage_gain ?? 0.074, target_fcr: farm.target_fcr ?? "" } : { ...blank, integrator: user?.integrator || "baiada" });
+  }, [open, farm, user]);
 
   const setShed = (i, k, v) => setF({ ...f, sheds: f.sheds.map((s, j) => (j === i ? { ...s, [k]: v } : s)) });
   const makeSheds = () => {
