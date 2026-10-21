@@ -8,7 +8,7 @@ import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
 
-const HERO = "https://images.pexels.com/photos/32840079/pexels-photo-32840079.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
+const HERO = "/modern-farm.jpg";
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -44,9 +44,10 @@ export default function Login() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <div className="relative hidden lg:block bg-[#0F2942]">
-        <img src={HERO} alt="Poultry shed" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+        <img src={HERO} alt="Modern poultry farm with solar-roofed sheds and feed silos" className="absolute inset-0 w-full h-full object-cover" data-testid="login-hero-image" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0F2942] via-[#0F2942]/50 to-transparent" />
         <div className="relative z-10 p-14 h-full flex flex-col justify-end text-white">
-          <div className="text-[#D4AF37] font-bold uppercase tracking-[0.25em] text-xs mb-4">For poultry growers</div>
+          <div className="text-[#D4AF37] font-bold uppercase tracking-[0.25em] text-xs mb-4">The future of farming</div>
           <h2 className="font-display text-5xl font-extrabold leading-[1.05] max-w-md">Paste the catch. Get your results.</h2>
           <p className="text-slate-300 mt-4 max-w-md">FCR, CFCR, cAge, liveability and estimate vs actual for every shed, every batch.</p>
         </div>
