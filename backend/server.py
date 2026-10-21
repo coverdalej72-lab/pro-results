@@ -14,6 +14,10 @@ from typing import List, Optional
 
 import bcrypt
 import jwt
+import secrets
+import hashlib
+from html import escape
+from email_service import send_email
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -138,6 +142,70 @@ async def login(body: LoginIn, request: Request, response: Response):
 async def logout(response: Response):
     response.delete_cookie("access_token", path="/")
     response.delete_cookie("refresh_token", path="/")
+    return {"ok": True}
+
+
+class ForgotIn(BaseModel):
+    email: str
+
+
+class ResetIn(BaseModel):
+    token: str
+    password: str = Field(min_length=6)
+
+
+def reset_email_html(name: str, link: str) -> str:
+    brand = escape(os.environ["EMAIL_FROM_NAME"])
+    return (
+        '<table role="presentation" width="100%" style="background:#f8fafc"><tr><td style="padding:32px;font-family:Arial,sans-serif;color:#0f172a">'
+        f'<h2 style="color:#0F2942;margin:0 0 12px">Reset your {brand} password</h2>'
+        f'<p>Hi {escape(name or "there")},</p>'
+        '<p>Someone asked to reset the password for your account. Click the button below to choose a new one. The link works once and expires in 1 hour.</p>'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#D4AF37;color:#0F2942;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:bold">Choose a new password</a></p>'
+        '<p style="font-size:13px;color:#475569">If you did not ask for this, you can ignore this email. Your password will not change.</p>'
+        f'<p style="font-size:12px;color:#888">Sent by {brand}. We never ask for your password by email.</p>'
+        '</td></tr></table>'
+    )
+
+
+@api.post("/auth/forgot-password")
+async def forgot_password(body: ForgotIn):
+    email = body.email.strip().lower()
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    if user:
+        recent = await db.password_reset_tokens.find_one(
+            {"user_id": user["id"], "created_at": {"$gt": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()}})
+        if not recent:
+            token = secrets.token_urlsafe(32)
+            await db.password_reset_tokens.insert_one({
+                "token_hash": hashlib.sha256(token.encode()).hexdigest(), "user_id": user["id"], "used": False,
+                "created_at": now_iso(), "expires_at": datetime.now(timezone.utc) + timedelta(hours=1)})
+            link = f"{os.environ['FRONTEND_URL'].rstrip('/')}/reset-password?token={token}"
+            try:
+                await send_email(to=email, subject=f"Reset your {os.environ['EMAIL_FROM_NAME']} password",
+                                 html=reset_email_html(user.get("name"), link))
+            except HTTPException:
+                logger.exception("Reset email failed")
+    return {"ok": True, "message": "If that email has an account, a reset link is on its way."}
+
+
+@api.post("/auth/reset-password")
+async def reset_password(body: ResetIn):
+    h = hashlib.sha256(body.token.encode()).hexdigest()
+    rec = await db.password_reset_tokens.find_one({"token_hash": h})
+    if not rec or rec.get("used"):
+        raise HTTPException(400, "This reset link is invalid or has already been used")
+    exp = rec["expires_at"]
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp < datetime.now(timezone.utc):
+        raise HTTPException(400, "This reset link has expired. Please request a new one.")
+    user = await db.users.find_one({"id": rec["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(400, "Account not found")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.password), "password_changed": True}})
+    await db.password_reset_tokens.update_many({"user_id": user["id"]}, {"$set": {"used": True}})
+    await db.login_attempts.delete_many({"identifier": user["email"]})
     return {"ok": True}
 
 
@@ -608,6 +676,8 @@ app.add_middleware(
 async def startup():
     await db.users.create_index("email", unique=True)
     await db.login_attempts.create_index("identifier")
+    await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
+    await db.password_reset_tokens.create_index("token_hash")
     await db.farms.create_index("user_id")
     await db.batches.create_index("user_id")
     await db.catches.create_index("batch_id")
@@ -618,7 +688,7 @@ async def startup():
     if not existing:
         await db.users.insert_one({"id": new_id(), "email": email, "name": "Owner", "role": "admin",
                                    "password_hash": hash_password(pw), "created_at": now_iso()})
-    elif not verify_password(pw, existing["password_hash"]):
+    elif not existing.get("password_changed") and not verify_password(pw, existing["password_hash"]):
         await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(pw)}})
 
 
