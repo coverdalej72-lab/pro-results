@@ -234,6 +234,7 @@ class BatchShedIn(BaseModel):
     label: str
     birds_placed: int = 0
     done: bool = False
+    inventory: Optional[int] = None
 
 
 class BatchIn(BaseModel):

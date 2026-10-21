@@ -1,0 +1,39 @@
+{
+  "summary": "Tested MTech PDF import and the 12-month overlay analytics. Backend: 14 of 15 tests pass in the new backend/tests/test_mtech_overlay.py; the 10 regression tests from iteration 5 still pass. Covered: parsing the Flock Record Card (entity 2604, 12 sheds; shed 1 placed 41,400, morts+culls 1,633, inventory 18,887, placed on 2026-09-07, last weigh 2.901 on day 42; shed 10 placed 49,900); parsing feed (entities 2604/2603/2602; 2604 totals 2,170,200 = Starter 174,520 / Grower 518,800 / Finisher 914,540 / Withdrawal 562,340); a non-MTech PDF and a garbage file both return 422 with a message mentioning MTech; parse returns 401 without auth; applying the flock card (12 sheds, placement date 2026-09-07, entity saved); re-importing flock and feed replaces the MTech rows and keeps manual feed entries; unknown type returns 400; another user's batch returns 404; overlay includes only same-farm batches placed in the last 365 days (the other-farm batch and the 2025-05 batch are excluded); without batch_id it returns all of the user's batches; other users get [] or 404; an old current batch is still added and flagged is_current. FAILED: MTech inventory is wiped by any batch PUT. Frontend (Playwright, TEST_ user, 12-shed farm, Sept batch for the import plus a June batch with logs): Import MTech opens the dialog; picking both PDFs at once shows the flock table (12 rows) and the feed panel with 2604 auto-selected (highlighted), 2603 and 2602 shown as buttons, and the correct type totals. Both 'Import into batch' buttons switch to 'Imported'. The shed cards show placed, morts, MTech inv. and Last weigh (shed 1: 18,887 / 2.901 / day 42). The header updates to 'placed 2026-09-07'. The Feed tab shows 50 typed deliveries totalling 2,170,200 kg, still 50 after a UI re-import. The Morts tab shows 45 imported days. The Results tab section 'This batch vs the last 12 months' has 2 lines (TEST_June, 'TEST_Sept (this batch)' in gold, thicker). The Home 'Results analytics' section shows all 4 overlay charts, and renders on mobile too. Shed 10's 31,529 morts is real data (30,000-bird power failure on 27/09), not a parse error.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/batches/{id}", "issue": "BatchShedIn has only label, birds_placed and done, so 'inventory' saved by the MTech import is dropped on every batch PUT. ShedsTab sends this PUT on every placement save and 'All caught' toggle, and the Edit dialog sends it too. After any of these, 'MTech inv.' becomes '—' on every shed. Reproduced in test_inventory_survives_batch_put. Fix: add `inventory: Optional[int] = None` to BatchShedIn, or merge it server-side.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "mtech.parse_flock_row", "issue": "`max(culls, 0)` drops MTech negative cull corrections. Shed 8 has the row '10/09/2026 Posted 0 20 -1 19', so it parses as 1,179 culls (1,995 total) against the PDF Shed Total of 1,178 (1,994). The parser should keep negative adjustments, or reconcile against the 'Shed Total' line."},
+      {"endpoint": "mtech.parse_flock_row", "issue": "Rows with only 2 integers that are equal ('20 20') are always treated as morts. A culls-only day printed the same way would be misclassified. The 'Shed Total' line could be used as a check."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "OverlayCharts", "issues": ["The FCR & CFCR chart is an empty grid when no batch has catches; show an empty-state message like the weight chart does.", "The legend '(this batch)' text is gold #D4AF37 on white, which is low contrast.", "Home 'Results analytics' only overlays the farm of active[0]. Growers with several farms see only one farm, and the others are not mentioned."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_mtech_overlay.py", "/app/backend/tests/ui_mtech_setup.py", "/app/test_reports/pytest/pytest_mtech.xml"],
+  "action_items": [
+    "Add `inventory` to BatchShedIn (or preserve it in update_batch) so ShedsTab and Edit PUTs don't wipe the MTech inventory.",
+    "Keep negative cull adjustments in parse_flock_row (shed 8 is off by 1 against the PDF Shed Total).",
+    "Optional: add an empty state to the FCR overlay chart; improve the contrast of the gold legend text."
+  ],
+  "critical_code_review_comments": [
+    "overlay/mortality_series use logged morts, while totals use auto morts for done or closed sheds, so the overlay mortality % can disagree with the Results totals.",
+    "mtech_apply flock deletes daily_logs by exact shed label (cur['label']). Manual logs saved under a variant label ('Shed 1', '01') would not be replaced, and morts would double-count. Delete using norm_shed matching instead.",
+    "Overlay computes compute_results per batch in a loop (3 queries each, up to 200 batches). This is fine for now but N+1.",
+    "FarmIn accepts any integrator string. 'Baiada' (capitalised) renders as 'UNDEFINED' in the batch header because the INTEGRATORS keys are lowercase. Validate with a Literal, or fall back in the UI.",
+    "MtechApplyIn sheds/deliveries are untyped lists. Missing 'kg' or 'date' gives a KeyError and a 500 rather than a 422, so add Pydantic sub-models."
+  ],
+  "updated_files": ["/app/backend/tests/test_mtech_overlay.py", "/app/backend/tests/ui_mtech_setup.py"],
+  "success_rate": {"backend": "93% (14/15)", "frontend": "100%"},
+  "test_credentials": "TEST_ users were self-registered (password TestPass123!). The owner account was not touched (still has 1 farm and 1 batch).",
+  "seed_data_creation": "test_mtech_* and test_ui_mtech_* users, their farms, batches, logs and feed were created and then all deleted from Mongo.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest backend/tests/test_mtech_overlay.py -n 0 (it shares module state, so it must run serially). For UI, run backend/tests/ui_mtech_setup.py, which prints email, cur batch id, old batch id and farm id. Feed has 50 deliveries for entity 2604. Clean up test_* users afterwards."
+}

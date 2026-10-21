@@ -26,6 +26,10 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 - Forgot/reset password via Emergent-managed Resend email (1h single-use hashed tokens, /reset-password page); tested iteration_3 – all passed
 - Note: FRONTEND_URL in backend/.env sets the reset link domain – update after deploying to a custom domain
 
+- Sheds tab with per-shed cards (placement input, all-caught auto morts, catches by date); catches grouped by date
+- MTech PDF import (Flock Record Card -> placements, daily morts/culls, weights, inventory; Farm Feed Transactions -> deliveries per entity incl. transfers); re-import replaces
+- 12-month overlay analytics (mortality % by age, weight by age, FCR/CFCR, avg wt & liveability) on Home and batch Results; tested iteration_6
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve

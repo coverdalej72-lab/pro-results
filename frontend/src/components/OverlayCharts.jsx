@@ -23,7 +23,7 @@ const Box = ({ title, sub, children, testId }) => (
 
 const lines = (rows) => rows.map((r, i) => (
   <Line key={r.id} type="monotone" dataKey={r.id} name={r.is_current ? `${r.name} (this batch)` : r.name} connectNulls dot={false}
-    stroke={r.is_current ? "#D4AF37" : SHADES[i % SHADES.length]} strokeWidth={r.is_current ? 4 : 1.6} strokeOpacity={r.is_current ? 1 : 0.7} />
+    stroke={r.is_current ? "#B8860B" : SHADES[i % SHADES.length]} strokeWidth={r.is_current ? 4 : 1.6} strokeOpacity={r.is_current ? 1 : 0.7} />
 ));
 
 export const OverlayCharts = ({ batchId }) => {
@@ -64,6 +64,7 @@ export const OverlayCharts = ({ batchId }) => {
         ) : <div className="h-full grid place-items-center text-sm text-slate-400">Import MTech flock cards to see weights</div>}
       </Box>
       <Box title="FCR & CFCR by batch" sub={sub} testId="overlay-fcr">
+        {results.some((r) => r.FCR != null) ? (
         <BarChart data={results}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis dataKey="name" fontSize={11} />
@@ -73,6 +74,7 @@ export const OverlayCharts = ({ batchId }) => {
           <Bar dataKey="FCR" fill="#D4AF37" radius={[6, 6, 0, 0]} />
           <Bar dataKey="CFCR" fill="#0F2942" radius={[6, 6, 0, 0]} />
         </BarChart>
+        ) : <div className="h-full grid place-items-center text-sm text-slate-400">Add feed and catches to see FCR</div>}
       </Box>
       <Box title="Avg weight & liveability by batch" sub={sub} testId="overlay-weight-liv">
         <LineChart data={results}>

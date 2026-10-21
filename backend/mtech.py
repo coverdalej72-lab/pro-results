@@ -37,7 +37,7 @@ def parse_flock_row(rest: list):
     else:
         morts, culls = 0, 0
     weight = next((to_num(t) for t in post if re.match(r"^\d+\.\d{3}$", t)), None)
-    return morts, max(culls, 0), weight
+    return morts, culls, weight
 
 
 def parse_flock(pages: list):
