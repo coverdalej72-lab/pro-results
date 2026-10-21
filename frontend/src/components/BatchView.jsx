@@ -110,8 +110,9 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
         </TabsList>
         <TabsContent value="overview">
           <div className="space-y-12" data-testid="batch-overview">
-            <Section title="Results" id="results"><ResultsTab data={data} /></Section>
-            <Section title="Sheds" id="sheds"><ShedsTab data={data} onChange={load} /></Section>
+            <Section title="Results" id="results">
+              <ResultsTab data={data} afterStats={<div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div>} />
+            </Section>
             <Section title="Feed" id="feed"><FeedTab data={data} onChange={load} /></Section>
           </div>
         </TabsContent>

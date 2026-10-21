@@ -78,7 +78,7 @@ def test_apply_pickup_inserts(ctx):
     s, bid = ctx["s"], ctx["b"]["id"]
     r = s.post(f"{API}/batches/{bid}/mtech", json={"type": "pickup", "entity": "2604", "rows": ctx["parsed"]["rows"]})
     assert r.status_code == 200, r.text
-    assert r.json()["inserted"] == 30 and r.json()["updated"] == 0
+    assert r.json()["inserted"] == 30 and r.json()["replaced"] == 0
     cs = catches(s, bid)
     assert len(cs) == 30
     assert sum(c["birds"] for c in cs) == 225624
@@ -91,7 +91,7 @@ def test_reimport_no_duplicates(ctx):
     s, bid = ctx["s"], ctx["b"]["id"]
     r = s.post(f"{API}/batches/{bid}/mtech", json={"type": "pickup", "entity": "2604", "rows": ctx["parsed"]["rows"]})
     assert r.status_code == 200
-    assert r.json()["inserted"] == 0 and r.json()["updated"] == 30
+    assert r.json()["inserted"] == 30 and r.json()["replaced"] == 30
     assert len(catches(s, bid)) == 30
 
 
@@ -103,7 +103,7 @@ def test_pasted_wrong_date_fixed(ctx):
     assert r.json()["inserted"] == 2
     r = s.post(f"{API}/batches/{bid}/mtech", json={"type": "pickup", "entity": "2604", "rows": ctx["parsed"]["rows"]})
     assert r.status_code == 200
-    assert r.json()["inserted"] == 28 and r.json()["updated"] == 2
+    assert r.json()["inserted"] == 30 and r.json()["replaced"] == 2
     cs = catches(s, bid)
     assert len(cs) == 30
     m = [c for c in cs if c["shed"] == "2" and c["birds"] == 4224]
@@ -116,7 +116,8 @@ def test_entity_filter(ctx):
     s, bid = ctx["s"], ctx["b2"]["id"]
     rows = [{**ctx["parsed"]["rows"][0], "entity": "9999", "birds": 1, "total_kg": 1}]
     r = s.post(f"{API}/batches/{bid}/mtech", json={"type": "pickup", "entity": "2604", "rows": rows})
-    assert r.json()["inserted"] == 0
+    assert r.status_code == 400  # replace mode: no rows for entity -> 400, catches untouched
+    assert len(catches(s, bid)) == 30
 
 
 def test_pickup_into_summary_batch_400(ctx):

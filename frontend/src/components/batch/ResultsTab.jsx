@@ -13,7 +13,7 @@ const ChartBox = ({ title, children, testId }) => (
   </div>
 );
 
-export const ResultsTab = ({ data }) => {
+export const ResultsTab = ({ data, afterStats = null }) => {
   const { totals: t, sheds, farm, mortality_series } = data;
   const baiada = farm.integrator === "baiada";
   const main = baiada
@@ -33,6 +33,8 @@ export const ResultsTab = ({ data }) => {
         <StatCard label="Feed used" value={fmtInt(Math.round(t.feed_used))} sub={`${fmtInt(t.feed_delivered)} in − ${fmtInt(t.closing_feed_kg)} left`} testId="result-feed-used" delay={300} />
         <StatCard label="EPEF / gain" value={fmt(t.epef, 0)} sub={`${fmt(t.daily_gain_g, 1)} g/day${t.kg_per_m2 ? ` · ${fmt(t.kg_per_m2, 1)} kg/m²` : ""}`} testId="result-epef" delay={350} />
       </div>
+
+      {afterStats}
 
       <div className="overflow-x-auto rounded-2xl border bg-white">
         <table className="w-full text-sm" data-testid="results-shed-table">

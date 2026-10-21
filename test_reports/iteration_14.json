@@ -1,0 +1,18 @@
+{
+  "summary": "Iteration 14: tested the pickup import that now replaces catches, the overview section order and the 'Left in silos' fix. Backend: new tests/test_pickup_replace.py (7 tests), all passing. I updated the obsolete assertions in test_mtech_pickup.py and test_pickup_dedupe_validation.py to the new response {inserted, replaced, kept_estimates}. Full suite: 122/122 passed. UI (TEST_ user): the overview order is results, sheds, feed. 'Left in silos' shows '0 kg'. Cancelling the confirm leaves catches unchanged (4 rows). Accepting replaced them with exactly 30 rows, 225,624 birds and 532,204 kg; the exact duplicate (inserted directly into Mongo) and the stray wrong-dated row were removed and the estimate was carried over. Toast: 'Catches replaced with MTech pickups: 30 rows (4 old rows removed, estimates kept on 1)'. Re-import gives the same 30 rows with no duplicates. Results returns 200 for legacy catches with a null or empty date (seeded directly in Mongo).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_pickup_replace.py", "/app/backend/tests/test_mtech_pickup.py", "/app/backend/tests/test_pickup_dedupe_validation.py", "/app/test_reports/pytest/pytest_it14.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "mtech_apply pickup: the within-report dedupe key 'seen' is (shed, birds, kg) with no date. Two genuine pickups with identical shed/birds/kg on different dates would collapse into one. Consider adding the date to the 'seen' key. Keep the estimate carry-over index without the date, since pasted dates are wrong.",
+    "The delete_many then insert_many sequence is not atomic. If the insert fails, the batch is left with no catches. Low risk, but you could insert first and then delete the old ids.",
+    "The 'Left in silos' value has no data-testid. Suggest adding data-testid='feed-left-in-silos'."
+  ],
+  "updated_files": ["/app/backend/tests/test_pickup_replace.py", "/app/backend/tests/test_mtech_pickup.py", "/app/backend/tests/test_pickup_dedupe_validation.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST_ users/farms/batches created via tests/ui_pickup_setup.py and pytest fixtures, all deleted afterwards. Owner data was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Pickup import now replaces all catches and returns {ok, inserted, replaced, kept_estimates}. A report with no rows for the entity returns 400. The paste endpoint already skips exact dupes inside one request, so to simulate real DB duplicates insert a copy directly into Mongo. Run: pytest /app/backend/tests/ with REACT_APP_BACKEND_URL exported."
+}

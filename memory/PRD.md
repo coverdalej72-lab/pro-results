@@ -37,6 +37,9 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 - Home keeps current active batch fully open (switcher for 2+), "Batch finished" closes and moves to Batches, Reopen available (iteration_10)
 - Duplicate catch protection: same shed + birds + kg already saved (or repeated in paste) is flagged red and skipped (iteration_11)
 
+- Batch page: one "Sheds, results & feed" overview (results stats → shed cards → shed table/settlement/charts → feed) + Catches + Morts tabs
+- MTech Grower Pickup Report import (ages −1 day) replaces all batch catches with MTech figures, keeping pasted estimates (iterations 12-14)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve

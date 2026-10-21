@@ -65,7 +65,7 @@ def test_paste_then_pickup_corrects_no_dupes(ctx):
     r = s.post(f"{API}/batches/{bid}/mtech", json={"type": "pickup", "entity": "2604", "rows": rows})
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["inserted"] == 27 and d["updated"] == 3, d
+    assert d["inserted"] == 30 and d["replaced"] == 3, d
     cs = catches(s, bid)
     assert len(cs) == 30
     keys = {(c["date"], str(c["shed"])) for c in cs}
@@ -82,7 +82,7 @@ def test_reimport_zero_new(ctx):
     s, bid = ctx["s"], ctx["b"]["id"]
     r = s.post(f"{API}/batches/{bid}/mtech", json={"type": "pickup", "entity": "2604", "rows": ctx["rows"]})
     assert r.status_code == 200
-    assert r.json()["inserted"] == 0 and r.json()["updated"] == 30
+    assert r.json()["inserted"] == 30 and r.json()["replaced"] == 30
     assert len(catches(s, bid)) == 30
 
 
