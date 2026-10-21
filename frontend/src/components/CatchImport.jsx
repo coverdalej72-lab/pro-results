@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ClipboardPaste, ImageUp, Sparkles, Trash2, Loader2 } from "lucide-react";
-import { api, errMsg } from "../lib/api";
+import { api, errMsg, today } from "../lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Textarea } from "./ui/textarea";
@@ -24,7 +24,7 @@ const toB64 = (file) =>
 export const CatchImport = ({ open, onOpenChange, batch, shedLabels, onSaved }) => {
   const [text, setText] = useState("");
   const [rows, setRows] = useState([]);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
   const [busy, setBusy] = useState("");
   const [preview, setPreview] = useState(null);
 
@@ -106,6 +106,7 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, onSaved }) 
                 {busy === "ai" ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} className="text-[#D4AF37]" />} Read with AI
               </Button>
             </div>
+            <div className="text-xs text-slate-500">If the numbers come out in the wrong columns, use Read with AI.</div>
           </TabsContent>
           <TabsContent value="image" className="space-y-3">
             <label className="flex flex-col items-start gap-2 border-2 border-dashed border-slate-300 rounded-xl p-6 cursor-pointer hover:border-[#D4AF37] transition-colors grain" data-testid="catch-image-dropzone">

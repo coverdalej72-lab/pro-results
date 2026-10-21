@@ -66,7 +66,7 @@ export const FarmDialog = ({ open, onOpenChange, farm, onSaved }) => {
         <div className="mt-2 rounded-xl bg-slate-50 border p-4">
           <div className="flex flex-wrap items-end gap-2 mb-3">
             <div className="font-semibold text-[#0F2942] mr-auto">Sheds ({f.sheds.length})</div>
-            <Input className="w-28 h-9" type="number" min="1" placeholder="How many" value={count} onChange={(e) => setCount(e.target.value)} data-testid="farm-shed-count-input" />
+            <Input className="w-32 h-9" type="number" min="1" placeholder="No. sheds" value={count} onChange={(e) => setCount(e.target.value)} data-testid="farm-shed-count-input" />
             <Button variant="outline" size="sm" onClick={makeSheds} data-testid="farm-shed-generate-btn">Set sheds</Button>
             <Button variant="outline" size="sm" onClick={() => setF({ ...f, sheds: [...f.sheds, { label: String(f.sheds.length + 1), area_m2: "" }] })} data-testid="farm-add-shed-btn"><Plus size={14} /> Add</Button>
           </div>

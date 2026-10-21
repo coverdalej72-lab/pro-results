@@ -1,0 +1,28 @@
+# Pro Results – Poultry Grower Results App
+
+## Original problem statement
+"i want to build pro results for poultry growers any number of sheds one a farm customs to any farm all so just copy any paste you catches into it i sent you a screen shot for that" (screenshot: Adelaide Weighbridge/Baiada email table GROWER, SHED #, AGE, BIRD #, ESTIMATE, ACTUAL, TOTAL KG; plus BEAUFORT POULTRY FEED PROGRAM.xlsx)
+User choices: track whole batch (farms, sheds, placements, feed, morts) + paste catches for FCR/avg wt; paste text AND screenshot AI; several growers each with own login; "baiada mainly cfcr and cage inghams fcr and cage do all"; clean bright, phone friendly, blues/white/ProTen gold; graphs, analytics, batch history and performance graphs.
+
+## Architecture
+- FastAPI + MongoDB (server.py), JWT auth (bcrypt, Bearer + httpOnly cookies), per-user data scoping (user_id)
+- Gemini 3.1 Pro via Emergent LLM key for screenshot/text catch reading; regex parser for pasted email tables
+- React + shadcn + Recharts; pages: Login, Dashboard, Farms, Batches, BatchDetail (Results/Catches/Morts/Feed), Analytics
+
+## User personas
+- Contract broiler growers (Baiada, Inghams) with multiple sheds/farms
+
+## Core requirements
+- Custom farms with any number of sheds; batches with birds placed per shed
+- Paste catch email / upload screenshot -> editable preview -> save
+- Results: FCR, CFCR = FCR + (std wt − avg wt) × factor (editable per farm, default 2.5 kg / 0.3125), cAge (bird-weighted catch age), avg wt, est vs actual, liveability, EPEF, kg/m²
+- History + charts
+
+## Implemented (2026-10-21)
+- All of the above; tested by testing agent (iteration_1) – all flows passed
+- Fixes after test: lockout keyed by email, local-date defaults, AI JSON error 422, charts start at 0, morts headers
+
+## Backlog
+- P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
+- P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve
+- P2: Warn when caught > placed; PDF batch report; forgot password

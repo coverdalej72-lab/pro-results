@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { api, errMsg, fmtInt } from "../../lib/api";
+import { api, errMsg, fmtInt, today } from "../../lib/api";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Button } from "../ui/button";
@@ -11,7 +11,7 @@ const TYPES = ["Starter", "Grower", "Finisher", "Withdrawal"];
 
 export const FeedTab = ({ data, onChange }) => {
   const { batch, feeds, totals } = data;
-  const [f, setF] = useState({ date: new Date().toISOString().slice(0, 10), feed_type: "Starter", kg: "" });
+  const [f, setF] = useState({ date: today(), feed_type: "Starter", kg: "" });
 
   const add = async () => {
     try {

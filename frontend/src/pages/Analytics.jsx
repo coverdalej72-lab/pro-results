@@ -71,7 +71,7 @@ export default function Analytics() {
               <BarChart data={data}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="label" fontSize={11} />
-                <YAxis fontSize={12} domain={["auto", "auto"]} />
+                <YAxis fontSize={12} domain={[0, "auto"]} />
                 <Tooltip />
                 <Legend />
                 <Bar dataKey="avg_weight" name="Actual" fill="#0F2942" radius={[6, 6, 0, 0]} />

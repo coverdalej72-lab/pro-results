@@ -114,7 +114,7 @@ async def register(body: RegisterIn, response: Response):
 @api.post("/auth/login")
 async def login(body: LoginIn, request: Request, response: Response):
     email = body.email.strip().lower()
-    ident = f"{request.client.host if request.client else 'x'}:{email}"
+    ident = email
     att = await db.login_attempts.find_one({"identifier": ident})
     if att and att.get("count", 0) >= 5 and att.get("locked_until") and att["locked_until"] > now_iso():
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
@@ -538,7 +538,10 @@ async def parse_ai(body: ParseAiIn, user=Depends(get_current_user)):
     m = re.search(r"\{.*\}", raw, re.S)
     if not m:
         raise HTTPException(422, "AI could not find a catch table")
-    data = json.loads(m.group(0))
+    try:
+        data = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        raise HTTPException(422, "AI could not read the catch table")
     rows = []
     for r in data.get("rows", []):
         try:

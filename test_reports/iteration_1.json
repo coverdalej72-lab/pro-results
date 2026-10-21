@@ -1,0 +1,48 @@
+{
+  "summary": "First full test of Pro Results (poultry grower results app). Backend pytest 11/12 passed: auth (register/login/me/dup/401), farms with custom shed labels, batches, daily morts upsert, feed add/delete, closing feed via PUT, catch bulk save/delete, results math (avg wt, FCR, CFCR, cAge, liveability, est diff, EPEF verified by hand), analytics history, multi-tenant isolation (404s), text parser (tab-separated + one-cell-per-line + date 21/10/26 -> 2026-10-21), AI Gemini image parse (2/2 rows correct). Only failure: brute-force lockout does not trigger behind the ingress. Frontend E2E (desktop 1920 + mobile 390): register, owner login, logout -> /login, Baiada farm with sheds 2,3,5,6,8 and an Inghams farm, batch creation with per-shed birds (total 25,000), paste-email -> preview (unknown shed 9 highlighted, row removed, cell edited) -> save -> Catches tab, one-cell-per-line paste, screenshot upload -> AI preview with date 2026-10-22 -> save, Morts save + logged days, Feed deliveries + Edit closing feed (45,000 in - 5,000 = 40,000 used), Results headline CFCR 1.635 for Baiada and FCR for Inghams, Batches history table, Analytics 4 charts + farm filter, opening another user's batch URL redirects to /batches, mobile bottom nav works with no horizontal overflow. All worked.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/login", "issue": "Brute-force lockout does not work in production. The identifier is `request.client.host:email`, and request.client.host is the ingress pod IP, which changes between requests (seen 10.79.138.2 and 10.79.138.5 in the same test). Counts get split across IPs, so 6 wrong passwords in a row all returned 401 and none returned 429. Fix: key the lockout on the email only, or use the first IP in the X-Forwarded-For header.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/catches/parse-ai", "issue": "json.loads(m.group(0)) is not wrapped in try/except, so bad JSON from the LLM causes a 500 instead of a 422."},
+      {"endpoint": "POST /api/batches/{id}/catches", "issue": "No validation: rows with birds=0 or total_kg=0 are accepted, and caught birds can exceed birds placed. In testing, the Inghams batch had 8,900 caught vs 8,100 placed, with no warning and a negative Left value."},
+      {"endpoint": "compute_results", "issue": "Catches for a shed label that is not in batch.sheds are saved but left out of farm totals without any notice. The UI only warns before saving."},
+      {"endpoint": "parse_catch_text", "issue": "Heuristic parser: a grower name that contains a number (e.g. 'Farm 2 Pty') or an extra numeric column (load #) will shift or split the columns. Show a hint pointing users to 'Read with AI' as the fallback."},
+      {"endpoint": "CORS", "issue": "CORS_ORIGINS='*' together with allow_credentials=True. Use explicit origins."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Date defaults (DailyTab, FeedTab, CatchImport, BatchDialog)", "issue": "Default dates use new Date().toISOString().slice(0,10), which is the UTC date. For Australian growers (UTC+10/+11) the default is yesterday's date until 10-11am, so morts and feed get logged on the wrong day. Build the date from local time instead.", "selector": "[data-testid=daily-date-input], [data-testid=feed-date-input]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results / Analytics bar charts", "issues": ["Avg weight bars use YAxis domain auto, so the axis does not start at 0. Actual 2.786 looks like a sliver next to Estimate 3.08, which is visually misleading. Start the axis at 0 or use a line/dot chart."]},
+      {"screen": "Date inputs", "issues": ["The native browser date picker is used everywhere (morts, feed, placement, catch date) instead of the shadcn Calendar/Popover."]},
+      {"screen": "Farm dialog on mobile", "issues": ["The shed count input placeholder 'How many' is cut off to 'How man' (w-28)."]},
+      {"screen": "Morts tab desktop", "issues": ["The 'Shed 2' label wraps onto 2 lines in each shed cell. There are no column headers for morts vs culls; the only hint is placeholders, which disappear once a value is typed."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_pro_results.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the login lockout identifier (email-only or X-Forwarded-For) so the 5-fail lockout works behind the ingress",
+    "Use the local date, not the UTC ISO date, for default dates in DailyTab/FeedTab/CatchImport/BatchDialog",
+    "Wrap parse-ai json.loads in try/except and return 422",
+    "Make chart Y axes start at 0 for weight bars; consider the shadcn Calendar instead of native date inputs",
+    "Optional: warn when caught > placed or when a catch shed is not in the batch"
+  ],
+  "critical_code_review_comments": [
+    "list_batches calls compute_results per batch (3 queries each), an N+1 pattern; fine for MVP but slow with long history",
+    "update_batch does a full replace via BatchIn; if a client omits closing_feed_kg it is reset to 0 (frontend currently sends the full object, so OK)",
+    "parse_ai uses gemini-3.1-pro-preview; it took about 10-15s and returned correct rows in testing"
+  ],
+  "updated_files": ["/app/backend/tests/test_pro_results.py"],
+  "success_rate": {"backend": "92% (11/12)", "frontend": "100% of requested flows"},
+  "test_credentials": "Owner coverdalej72@gmail.com / ProResults2026! works (role admin). Test users were self-registered with the test_ prefix and deleted afterwards.",
+  "seed_data_creation": "None kept; all test_ users and their farms/batches/logs/feed/catches were removed from MongoDB after testing.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=<frontend/.env> pytest /app/backend/tests/test_pro_results.py. The only failure is test_bruteforce_lockout, caused by the ingress IP rotating. The AI image test builds a PNG with PIL load_default font (DejaVu is not installed). On a fresh page load, wait for networkidle and about 1.5s before clicking auth-tab-register; once, an early click got reset before the app finished loading. Mobile home nav testid is not mobile-nav-home (farms/batches/analytics exist).",
+  "rca of the issue": "Lockout: login() builds ident from request.client.host, which is the k8s ingress pod IP rather than the real client. Multiple ingress replicas (10.79.138.2, 10.79.138.5) split the attempt counters, so the count rarely reaches 5 on the IP that serves the next request. Reproduce: 6 wrong logins for one email, then look at db.login_attempts and you see 2 docs with split counts. Mitigation: key the lockout on the email (or on X-Forwarded-For)."
+}

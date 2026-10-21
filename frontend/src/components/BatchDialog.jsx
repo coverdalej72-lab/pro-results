@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, errMsg } from "../lib/api";
+import { api, errMsg, today } from "../lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -18,7 +18,7 @@ export const BatchDialog = ({ open, onOpenChange, farms, batch, defaultFarmId, o
       setB({
         farm_id: farm?.id || "",
         name: "",
-        placement_date: new Date().toISOString().slice(0, 10),
+        placement_date: today(),
         sheds: (farm?.sheds || []).map((s) => ({ label: s.label, birds_placed: "" })),
         closing_feed_kg: 0,
         status: "active",
