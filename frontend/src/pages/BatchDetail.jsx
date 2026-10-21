@@ -6,6 +6,7 @@ import { api, errMsg, INTEGRATORS } from "../lib/api";
 import { PageHeader } from "../components/StatCard";
 import { BatchDialog } from "../components/BatchDialog";
 import { CatchImport } from "../components/CatchImport";
+import { ShedsTab } from "../components/batch/ShedsTab";
 import { ResultsTab } from "../components/batch/ResultsTab";
 import { CatchesTab } from "../components/batch/CatchesTab";
 import { DailyTab } from "../components/batch/DailyTab";
@@ -51,12 +52,13 @@ export default function BatchDetail() {
         <Button variant="outline" onClick={() => setEditOpen(true)} className="rounded-full h-11" data-testid="batch-edit-btn"><Pencil size={16} /> Edit</Button>
         <Button variant="outline" onClick={remove} className="rounded-full h-11 text-red-600" data-testid="batch-delete-btn"><Trash2 size={16} /></Button>
       </PageHeader>
-      <Tabs defaultValue="results">
+      <Tabs defaultValue="sheds">
         <TabsList className="rounded-full mb-6 h-auto flex-wrap">
-          {["results", "catches", "daily", "feed"].map((t) => (
+          {["sheds", "results", "catches", "daily", "feed"].map((t) => (
             <TabsTrigger key={t} value={t} className="rounded-full px-5 py-2 capitalize" data-testid={`batch-tab-${t}`}>{t === "daily" ? "Morts" : t}</TabsTrigger>
           ))}
         </TabsList>
+        <TabsContent value="sheds"><ShedsTab data={data} onChange={load} /></TabsContent>
         <TabsContent value="results"><ResultsTab data={data} /></TabsContent>
         <TabsContent value="catches"><CatchesTab data={data} onChange={load} onAdd={() => setCatchOpen(true)} /></TabsContent>
         <TabsContent value="daily"><DailyTab data={data} onChange={load} /></TabsContent>

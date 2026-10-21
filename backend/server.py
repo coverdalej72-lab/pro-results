@@ -232,6 +232,7 @@ class FarmIn(BaseModel):
 class BatchShedIn(BaseModel):
     label: str
     birds_placed: int = 0
+    done: bool = False
 
 
 class BatchIn(BaseModel):
@@ -329,9 +330,14 @@ async def compute_results(batch, farm):
     for s in batch.get("sheds", []):
         key = norm_shed(s["label"])
         placed = s.get("birds_placed", 0) or 0
-        dead = sum((l.get("morts", 0) + l.get("culls", 0)) for l in logs if norm_shed(l["shed"]) == key)
+        shed_logs = [l for l in logs if norm_shed(l["shed"]) == key]
+        dead = sum((l.get("morts", 0) + l.get("culls", 0)) for l in shed_logs)
         sc = [c for c in catches if norm_shed(c["shed"]) == key]
         birds = sum(c["birds"] for c in sc)
+        done = bool(s.get("done")) or batch.get("status") == "closed"
+        morts_auto = done and placed > 0 and birds > 0
+        if morts_auto:
+            dead = max(placed - birds, 0)
         kg = sum(c["total_kg"] for c in sc)
         age_w = sum((c.get("age") or 0) * c["birds"] for c in sc)
         est_w = [(c["estimate"], c["birds"]) for c in sc if c.get("estimate")]
@@ -340,7 +346,7 @@ async def compute_results(batch, farm):
         area = areas.get(key)
         sheds.append({
             "label": s["label"], "placed": placed, "morts": dead, "caught": birds, "total_kg": round(kg, 1),
-            "remaining": placed - dead - birds,
+            "remaining": (placed - dead - birds) if placed else None,
             "avg_weight": round(avg_wt, 3) if avg_wt else None,
             "avg_estimate": round(avg_est, 3) if avg_est else None,
             "est_diff": round(avg_wt - avg_est, 3) if (avg_wt and avg_est) else None,
@@ -348,7 +354,7 @@ async def compute_results(batch, farm):
             "liveability_pct": round((placed - dead) / placed * 100, 2) if placed else None,
             "avg_age": round(age_w / birds, 2) if birds else None,
             "kg_per_m2": round(kg / area, 2) if area else None,
-            "catches": len(sc),
+            "catches": len(sc), "done": done, "morts_auto": morts_auto, "morts_logged": sum((l.get("morts", 0) + l.get("culls", 0)) for l in shed_logs),
         })
 
     placed = sum(s["placed"] for s in sheds)

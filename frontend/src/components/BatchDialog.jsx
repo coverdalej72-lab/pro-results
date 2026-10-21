@@ -40,7 +40,7 @@ export const BatchDialog = ({ open, onOpenChange, farms, batch, defaultFarmId, o
   const total = b.sheds.reduce((a, s) => a + (parseInt(s.birds_placed, 10) || 0), 0);
 
   const save = async () => {
-    const body = { ...b, closing_feed_kg: parseFloat(b.closing_feed_kg) || 0, sheds: b.sheds.map((s) => ({ label: s.label, birds_placed: parseInt(s.birds_placed, 10) || 0 })) };
+    const body = { ...b, closing_feed_kg: parseFloat(b.closing_feed_kg) || 0, sheds: b.sheds.map((s) => ({ label: s.label, birds_placed: parseInt(s.birds_placed, 10) || 0, done: !!s.done })) };
     try {
       const r = batch ? await api.put(`/batches/${batch.id}`, body) : await api.post("/batches", body);
       toast.success("Batch saved");

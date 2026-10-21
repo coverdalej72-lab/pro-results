@@ -21,14 +21,25 @@ export const CatchesTab = ({ data, onChange, onAdd }) => {
       </Empty>
     );
 
+  const dates = [...new Set(data.catches.map((c) => c.date))].sort();
   return (
-    <div className="overflow-x-auto rounded-2xl border bg-white">
+    <div className="space-y-4" data-testid="catches-by-date">
+      {dates.map((d) => {
+        const rows = data.catches.filter((c) => c.date === d);
+        const birds = rows.reduce((a, c) => a + c.birds, 0);
+        const kg = rows.reduce((a, c) => a + c.total_kg, 0);
+        return (
+    <div key={d} className="overflow-x-auto rounded-2xl border bg-white" data-testid={`catch-date-group-${d}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#FEF3C7]/60 border-b">
+        <div className="font-display font-bold text-lg text-[#0F2942]">{d}</div>
+        <div className="text-xs text-slate-600 font-num">{rows.length} catch rows · {fmtInt(birds)} birds · {fmtInt(Math.round(kg))} kg · avg {fmt(birds ? kg / birds : null, 3)}</div>
+      </div>
       <table className="w-full text-sm" data-testid="catches-table">
         <thead className="bg-[#0F2942] text-white text-[11px] uppercase tracking-wider">
           <tr>{["Date", "Grower", "Shed", "Age", "Birds", "Estimate", "Actual", "Total kg", ""].map((h) => <th key={h} className="px-4 py-3 text-left">{h}</th>)}</tr>
         </thead>
         <tbody>
-          {data.catches.map((c) => (
+          {rows.map((c) => (
             <tr key={c.id} className="border-t" data-testid={`catch-row-${c.id}`}>
               <td className="px-4 py-3 whitespace-nowrap">{c.date}</td>
               <td className="px-4 py-3">{c.grower}</td>
@@ -43,6 +54,9 @@ export const CatchesTab = ({ data, onChange, onAdd }) => {
           ))}
         </tbody>
       </table>
+    </div>
+        );
+      })}
     </div>
   );
 };
