@@ -34,6 +34,9 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 
 - Past batch import: "Add past result" on Batches – upload Baiada result sheet (photo/PDF, Gemini reads) or type numbers; stored as closed summary batch; included in analytics & 12-month overlay (iterations 8-9)
 
+- Home keeps current active batch fully open (switcher for 2+), "Batch finished" closes and moves to Batches, Reopen available (iteration_10)
+- Duplicate catch protection: same shed + birds + kg already saved (or repeated in paste) is flagged red and skipped (iteration_11)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve

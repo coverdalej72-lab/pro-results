@@ -1,0 +1,31 @@
+{
+  "summary": "Tested catch dedupe (backend + Paste catch dialog) and Home single-batch 'New batch' link + mobile tab scrolling. Everything requested works. Backend: 10 new dedupe tests plus 5 regression tests, 15/15 passed. Frontend: all flows tested passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CatchImport save button", "issue": "Says 'Save 1 new rows to ...' when only one row is new. Should be singular.", "selector": "[data-testid='catch-save-btn']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CatchImport preview", "issues": ["Front-end dupKey only trims the shed text, but the backend norm_shed also lowercases it and strips 'shed'/'#' and '01' becomes '1'. If the user edits a shed cell to e.g. '01', the preview shows the row as new but the backend skips it (the toast still says it was skipped). Front-end dupKey also ignores duplicate rows inside the same paste, so the button count can be higher than what actually gets inserted."]},
+      {"screen": "Home mobile 390px", "issues": ["Batch tabs scroll sideways in one row (scrollWidth 430 > clientWidth 358, no page overflow). The Feed tab is fully off-screen with no fade or arrow to show it is there, so it is easy to miss."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_catch_dedupe.py", "/app/backend/tests/test_shed_merge_paste.py", "/app/backend/tests/ui_dedupe_setup.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Make the catch-save-btn label singular for 1 row",
+    "Optional: make the front-end dupKey match the backend norm_shed and dedupe within the pasted rows, so preview and save results always agree",
+    "Optional: add a scroll hint (fade) on the mobile batch tabs"
+  ],
+  "critical_code_review_comments": [
+    "add_catches loads up to 5000 existing catches per call. Fine for this scale.",
+    "Duplicates are matched on (shed, birds, total_kg rounded to 1 dp). Two genuinely different loads with identical numbers would be skipped. This is unlikely and accepted by design.",
+    "Python round() uses banker's rounding but JS Math.round does not. They can disagree only at exact .x5 kg values, so this barely matters."
+  ],
+  "updated_files": ["/app/backend/tests/test_catch_dedupe.py", "/app/backend/tests/ui_dedupe_setup.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ users via register; their batches and farms were deleted afterwards. The test users themselves remain (there is no delete-user API).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Tested and passing: same paste a second time gives inserted 0 / skipped 2, rows shown red with bg-red-50, the warning shows the count, and the button reads 'Already saved, nothing new' and is disabled. Editing a red row's birds makes it new again. Mixed paste toast: 'Saved 1 catch row, skipped 1 already saved'. Same shed with different birds/kg saves. Dedupe ignores date and normalises the shed ('Shed #1' == '1'). Duplicates within one request are deduped. home-new-batch-link shows with 1 active batch and opens BatchDialog. To simulate a paste, dispatch a ClipboardEvent with a DataTransfer on catch-paste-textarea."
+}

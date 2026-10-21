@@ -78,10 +78,18 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, existing = 
 
   const setCell = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const unknown = (s) => shedLabels.length && !shedLabels.map(String).includes(String(s));
-  const dupKey = (r) => `${String(r.shed).trim()}|${parseInt(r.birds, 10)}|${Math.round(parseFloat(r.total_kg) * 10)}`;
+  const normShed = (s) => {
+    const t = String(s).trim().toLowerCase().replace("shed", "").replace("#", "").trim();
+    const n = Number(t);
+    return t !== "" && Number.isFinite(n) && Number.isInteger(n) ? String(n) : t;
+  };
+  const dupKey = (r) => `${normShed(r.shed)}|${parseInt(r.birds, 10)}|${Math.round(parseFloat(r.total_kg) * 10)}`;
   const saved = new Set(existing.map(dupKey));
-  const isDup = (r) => saved.has(dupKey(r));
-  const newRows = rows.filter((r) => !isDup(r));
+  const firstIdx = new Map();
+  rows.forEach((r, i) => { if (!firstIdx.has(dupKey(r))) firstIdx.set(dupKey(r), i); });
+  const isDupAt = (r, i) => saved.has(dupKey(r)) || firstIdx.get(dupKey(r)) !== i;
+  const newRows = rows.filter((r, i) => !isDupAt(r, i));
+  const dupCount = rows.length - newRows.length;
 
   const save = async () => {
     const body = {
@@ -153,7 +161,7 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, existing = 
                 </thead>
                 <tbody>
                   {rows.map((r, i) => (
-                    <tr key={i} className={`border-t ${isDup(r) ? "bg-red-50 opacity-70" : unknown(r.shed) ? "bg-amber-50" : ""}`} data-testid={`catch-preview-row-${i}`}>
+                    <tr key={i} className={`border-t ${isDupAt(r, i) ? "bg-red-50 opacity-70" : unknown(r.shed) ? "bg-amber-50" : ""}`} data-testid={`catch-preview-row-${i}`}>
                       {COLS.map(([k]) => (
                         <td key={k} className="px-1 py-1">
                           <Input className="h-8 font-num text-xs min-w-[64px]" value={r[k] ?? ""} onChange={(e) => setCell(i, k, e.target.value)} data-testid={`catch-cell-${i}-${k}`} />
@@ -165,9 +173,9 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, existing = 
                 </tbody>
               </table>
             </div>
-            {rows.some(isDup) && <div className="text-xs text-red-700 font-semibold" data-testid="catch-duplicate-warning">{rows.filter(isDup).length} row{rows.filter(isDup).length === 1 ? " is" : "s are"} already saved in this batch (red) and will be skipped.</div>}
+            {dupCount > 0 && <div className="text-xs text-red-700 font-semibold" data-testid="catch-duplicate-warning">{dupCount} row{dupCount === 1 ? " is" : "s are"} already saved or repeated (red) and will be skipped.</div>}
             {rows.some((r) => unknown(r.shed)) && <div className="text-xs text-amber-700" data-testid="catch-unknown-shed-warning">Highlighted rows have a shed number not in this batch.</div>}
-            <Button onClick={save} disabled={!newRows.length} className="rounded-full h-11 bg-[#D4AF37] hover:bg-[#c29d2c] text-[#0F2942] font-bold" data-testid="catch-save-btn">{newRows.length ? `Save ${newRows.length} new rows to ${batch?.name}` : "Already saved, nothing new"}</Button>
+            <Button onClick={save} disabled={!newRows.length} className="rounded-full h-11 bg-[#D4AF37] hover:bg-[#c29d2c] text-[#0F2942] font-bold" data-testid="catch-save-btn">{newRows.length ? `Save ${newRows.length} new row${newRows.length === 1 ? "" : "s"} to ${batch?.name}` : "Already saved, nothing new"}</Button>
           </div>
         )}
       </DialogContent>
