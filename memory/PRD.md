@@ -40,6 +40,8 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 - Batch page: one "Sheds, results & feed" overview (results stats → shed cards → shed table/settlement/charts → feed) + Catches + Morts tabs
 - MTech Grower Pickup Report import (ages −1 day) replaces all batch catches with MTech figures, keeping pasted estimates (iterations 12-14)
 
+- Settings page: name, farm/business name, grow for Baiada/Inghams/Other (optionally applied to all farms; new farms default to it), background photo upload via Emergent object storage (iteration_16)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve

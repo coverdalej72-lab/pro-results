@@ -63,7 +63,7 @@ const BackgroundCard = () => {
 
 export default function Settings() {
   const { user, setUser } = useAuth();
-  const [f, setF] = useState({ name: "", business_name: "", integrator: "baiada", apply_to_farms: true });
+  const [f, setF] = useState({ name: "", business_name: "", integrator: "baiada", apply_to_farms: false });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -75,6 +75,7 @@ export default function Settings() {
     try {
       const { data } = await api.put("/profile", f);
       setUser({ ...user, ...data });
+      setF((p) => ({ ...p, apply_to_farms: false }));
       toast.success(f.apply_to_farms ? "Profile saved and integrator applied to all your farms" : "Profile saved");
     } catch (e) {
       toast.error(errMsg(e));

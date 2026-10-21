@@ -1,0 +1,32 @@
+{
+  "summary": "Tested Settings / farm profile feature end-to-end. Backend: 11/11 pytest pass (profile PUT persists name/business/integrator, apply_to_farms true flips all own farms, false leaves farms, cross-user isolation, invalid integrator 422, case/whitespace-insensitive integrator, 401 without auth, background JPG + PNG upload -> object storage -> GET returns JPEG, replace, delete -> 404, non-image 400, user B 404). Frontend: desktop nav-settings and mobile 5-col bottom nav reach /settings; save updates header to business name; Inghams + apply flips dashboard batch card to INGHAMS with FCR first; unticked + Baiada leaves farm on Inghams; New farm dialog defaults to profile integrator (Inghams then Baiada); upload changes preview + app-background to blob URL, status text changes, persists after reload; Use default reverts to /my-farm.jpg and hides button; non-image upload shows error toast. No page errors.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "storage.py _call", "issue": "kw.pop('headers') runs inside the retry loop, so on the 2nd attempt (after a 404 re-init) the Content-Type header is lost. Pop headers once before the loop."},
+    {"endpoint": "DELETE /api/profile/background & re-upload", "issue": "Only soft-deletes db.files records. Old objects stay in storage, which is acceptable but grows storage per user."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Settings", "issues": ["The 'Also set all my existing farms' checkbox is ticked by default on every visit. A grower with mixed Baiada and Inghams farms who only edits their name will overwrite every farm's integrator. Consider defaulting it to unticked, or only applying it when the integrator actually changed.", "The default /my-farm.jpg background shows a visible stock-photo watermark ('#528807014 ... Stock') on the left edge of the desktop background."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_profile_settings.py", "/app/test_reports/pytest/pytest_results_iter16.xml"],
+  "action_items": [
+    "Optional: default settings-apply-farms-checkbox to false (or apply only when the integrator changed)",
+    "Optional: fix the headers pop in storage.py _call retry",
+    "Optional: add try/catch plus an error toast to BackgroundCard.remove()",
+    "Optional: AuthContext refetches the background blob on every setUser (e.g. profile save). Key the effect on user.has_background/_bg instead of the whole user object"
+  ],
+  "critical_code_review_comments": [
+    "AuthContext useEffect([user]) re-downloads the background and creates a new blob URL on every user update. It works, but it is wasteful.",
+    "BackgroundCard.remove has no error handling.",
+    "storage.py retry loses headers on the second attempt."
+  ],
+  "updated_files": ["/app/backend/tests/test_profile_settings.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST_ users test_profa_/test_profb_/test_ui_home_ were created, then removed along with their farms, batches and db.files records. Owner not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run REACT_APP_BACKEND_URL=... pytest backend/tests/test_profile_settings.py. For UI, ui_home_setup.py gives a token plus a closed batch card on the dashboard (batch-card-{closed}) whose headline order shows the integrator. Clean up via the users email regex ^test_."
+}

@@ -18,9 +18,10 @@ def init_storage(force: bool = False):
 
 
 def _call(method, path, **kw):
+    headers = kw.pop("headers", {})
     for attempt in (0, 1):
         resp = requests.request(method, f"{STORAGE_URL}/objects/{path}",
-                                headers={"X-Storage-Key": init_storage(force=attempt == 1), **kw.pop("headers", {})},
+                                headers={"X-Storage-Key": init_storage(force=attempt == 1), **headers},
                                 timeout=120, **kw)
         if resp.status_code == 404 and attempt == 0 and method == "PUT":
             continue
