@@ -35,16 +35,29 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, onSaved }) 
     else toast.success(`Found ${data.rows.length} shed rows`);
   };
 
-  const run = async (kind, payload) => {
+  const run = async (kind, payload, aiFallback = false) => {
     setBusy(kind);
     try {
       const { data } = await api.post(kind === "text" ? "/catches/parse-text" : "/catches/parse-ai", payload);
+      if (aiFallback && !data.rows.length) {
+        setBusy("");
+        return run("ai", payload);
+      }
       take(data);
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
       setBusy("");
     }
+  };
+
+  const onPasteText = (e) => {
+    const pasted = e.clipboardData?.getData("text/plain");
+    if (!pasted) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setText(pasted);
+    run("text", { text: pasted }, true);
   };
 
   const onFile = async (file) => {
@@ -55,6 +68,7 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, onSaved }) 
   };
 
   const onPasteImage = (e) => {
+    if (e.clipboardData?.getData("text/plain")) return;
     const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
     if (item) {
       e.preventDefault();
@@ -97,7 +111,8 @@ export const CatchImport = ({ open, onOpenChange, batch, shedLabels, onSaved }) 
             <TabsTrigger value="image" className="rounded-full" data-testid="catch-tab-image"><ImageUp size={14} className="mr-1" /> Screenshot</TabsTrigger>
           </TabsList>
           <TabsContent value="paste" className="space-y-3">
-            <Textarea rows={7} className="font-num text-xs" placeholder={"Copy the table from the weighbridge email and paste here\n\nGROWER  SHED #  AGE  BIRD #  ESTIMATE  ACTUAL  TOTAL KG\nDouble B  2  43  4224  3.10  2.77  11711"} value={text} onChange={(e) => setText(e.target.value)} data-testid="catch-paste-textarea" />
+            <Textarea rows={7} className="font-num text-xs" placeholder={"Copy the table from the weighbridge email and paste it here (Ctrl/Cmd+V or long-press > Paste)\n\nGROWER  SHED #  AGE  BIRD #  ESTIMATE  ACTUAL  TOTAL KG\nDouble B  2  43  4224  3.10  2.77  11711"} value={text} onChange={(e) => setText(e.target.value)} onPaste={onPasteText} data-testid="catch-paste-textarea" />
+            <div className="text-xs text-slate-500">Paste and the table is read straight away. You can also type or edit it, then press Read table.</div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => run("text", { text })} disabled={!text || !!busy} className="rounded-full bg-[#0F2942] hover:bg-[#173A5E]" data-testid="catch-parse-text-btn">
                 {busy === "text" ? <Loader2 className="animate-spin" size={16} /> : <ClipboardPaste size={16} />} Read table

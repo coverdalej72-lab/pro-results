@@ -318,6 +318,12 @@ async def compute_results(batch, farm):
     feeds = await db.feed_deliveries.find({"batch_id": batch["id"]}, {"_id": 0}).to_list(2000)
     catches = await db.catches.find({"batch_id": batch["id"]}, {"_id": 0}).sort("date", 1).to_list(5000)
     areas = {norm_shed(s["label"]): s.get("area_m2") for s in farm.get("sheds", [])}
+    have = {norm_shed(s["label"]) for s in batch.get("sheds", [])}
+    batch["sheds"] = batch.get("sheds", []) + [
+        {"label": s["label"], "birds_placed": 0} for s in farm.get("sheds", []) if norm_shed(s["label"]) not in have]
+    have |= {norm_shed(s["label"]) for s in farm.get("sheds", [])}
+    batch["sheds"] += [{"label": c["shed"], "birds_placed": 0}
+                       for c in {norm_shed(c["shed"]): c for c in catches}.values() if norm_shed(c["shed"]) not in have]
 
     sheds = []
     for s in batch.get("sheds", []):

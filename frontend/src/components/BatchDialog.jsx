@@ -12,8 +12,12 @@ export const BatchDialog = ({ open, onOpenChange, farms, batch, defaultFarmId, o
 
   useEffect(() => {
     if (!open) return;
-    if (batch) setB({ ...batch });
-    else {
+    if (batch) {
+      const farm = farms.find((x) => x.id === batch.farm_id);
+      const have = new Set(batch.sheds.map((s) => String(s.label)));
+      const extra = (farm?.sheds || []).filter((s) => !have.has(String(s.label))).map((s) => ({ label: s.label, birds_placed: "" }));
+      setB({ ...batch, sheds: [...batch.sheds, ...extra] });
+    } else {
       const farm = farms.find((x) => x.id === defaultFarmId) || farms[0];
       setB({
         farm_id: farm?.id || "",
