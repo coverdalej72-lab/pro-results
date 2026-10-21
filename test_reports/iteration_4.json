@@ -1,0 +1,24 @@
+{
+  "summary": "Tested the shed merge after a farm's shed count is edited, and the automatic catch paste. Backend: 5 of 5 pytest tests passed. They covered: a batch created with 1 shed shows 12 sheds in results after the farm is edited to 12; PUT on the batch keeps all 12; the one-cell-per-line paste parses into 2 rows (shed 1/2, 8736 birds, 16867/16050, grower 'Double B'); text with nothing in it returns empty rows; saving the catches gives avg weights of 1.931 and 1.837; a catch for shed 13, which is not in the batch, shows as an extra shed row with placed 0. Frontend (Playwright): registered a TEST_ user, created a 1-shed farm in the UI and a batch, then edited the farm to 12 sheds with count 12 + Set sheds. Results then had 12 rows, the Morts tab had 12 shed inputs and the Edit batch dialog had 12 birds-placed inputs; the total was 105,096 and it was saved. A real ClipboardEvent paste of the user's exact text showed the preview with 2 correct rows automatically, with no click on Read table. Editing the text and clicking Read table re-parsed it (16100). Saving updated the Results rows (1.931 / 1.837). Pasting free text with no table called parse-text, then fell back to parse-ai on its own; AI returned shed 3, 500 birds, 1000 kg.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Morts tab / Catch preview", "issues": ["The date fields use the browser's native date picker (input type=date), not the shadcn calendar. This is a minor consistency point."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_shed_merge_paste.py", "/app/test_reports/pytest/pytest_shed_paste.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "compute_results also adds catch-only sheds (e.g. 13) to the batch.sheds it returns. BatchDetail passes that batch to BatchDialog, so opening Edit batch and saving will write the phantom shed 13 (birds_placed 0) into the batch for good. It also adds it to shedLabels, so the catch dialog's 'shed not in this batch' warning no longer shows for it. Consider returning the merged sheds in a separate field, or tagging extra sheds and filtering them out in the dialog.",
+    "onPasteText calls preventDefault and replaces the whole textarea with the clipboard text. A user cannot add a second paste to existing text, or paste a fix-up in the middle. This is acceptable, but worth knowing.",
+    "During the automatic AI fallback after a paste, the only progress sign is the small spinner on the 'Read with AI' button, and the AI can take 10-25s. A clearer 'Reading with AI…' message on the paste tab would help (catch-ai-reading currently shows only on the Screenshot tab).",
+    "server.py is 704 lines, over the 700-line guideline. Consider splitting the auth, catches and results code into separate modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_shed_merge_paste.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "TEST_ users were self-registered. The owner account was not touched.",
+  "seed_data_creation": "TEST_ users test_shed_*@example.com and test_ui_shed_*@example.com, plus their farms, batches and catches, were created and then deleted from Mongo. The owner's farm 'double b ' was verified intact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the regression with: REACT_APP_BACKEND_URL=... pytest backend/tests/test_shed_merge_paste.py. It registers its own user per xdist worker, so clean up test_shed_* users afterwards. To paste in the UI, dispatch a ClipboardEvent('paste') with a DataTransfer carrying text/plain on [data-testid=catch-paste-textarea]."
+}
