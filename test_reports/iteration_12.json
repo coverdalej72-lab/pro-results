@@ -1,0 +1,37 @@
+{
+  "summary": "Tested MTech Grower Pickup Report import end to end (backend + UI). parse_pickup returns type 'pickup', entities ['2604'], 30 date+shed rows with loads summed. Totals are 225,624 birds and 532,204 kg, which match the PDF grand total. Ages are 1 day less than the PDF (2026-10-21 shed 2: age 43, 4224 birds, 11711 kg; 2026-10-09 shed 1: age 31, 8736 birds, 16867 kg, 2 loads; 2026-10-20 shed 7: 3 loads, 12000 birds). Applying the import creates 30 catches. Re-importing gives inserted 0 / updated 30 with no duplicates. A pasted catch with the wrong date and age (10-22/44) is updated in place to 10-21/43. Rows from another entity are filtered out. Importing into a summary batch returns 400. UI: the dialog accepted flock+feed+pickup together and showed mtech-result-pickup, the totals and 30 rows. The first import toast read 'Pickups imported: 29 new, 1 already there' and the second read '0 new, 30 already there'. The Catches tab showed 9 real-date groups and 30 rows, with no 10-22 group left. Shed cards showed the catches. Results totals: caught 225,624, kg 532,204, avg wt 2.359. All TEST_ data has been cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/batches/{id}/mtech (pickup)", "issue": "rows is an untyped list. A malformed row (e.g. missing birds or total_kg) raises KeyError and returns 500 instead of 400/422. Add a Pydantic model for pickup rows."},
+      {"endpoint": "POST /api/batches/{id}/mtech (pickup)", "issue": "When a match is found, only date and age are updated. 'actual' and 'source' are left as they were, so a pasted catch is never marked source=mtech. Optional."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BatchView header eyebrow", "issue": "Shows 'UNDEFINED' when farm.integrator is not a lowercase INTEGRATORS key. The farm was created via API as 'Baiada', and the backend accepts any case. Normalise integrator on save, or fall back to the raw value / hide it.", "selector": "PageHeader eyebrow", "priority": "LOW"},
+      {"component": "MtechImport file input", "issue": "The input value is not reset after parsing, so picking the exact same file selection again does not fire onChange. Set e.target.value='' after reading.", "selector": "[data-testid='mtech-file-input']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "MTech pickup preview table", "issues": ["The Avg column is not fixed to 2 decimals (shows '2.2' and '2' next to '2.04'). Use toFixed(2) as the Catches tab does."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_mtech_pickup.py", "/app/backend/tests/ui_pickup_setup.py", "/app/test_reports/pytest/pytest_pickup.xml"],
+  "action_items": [
+    "Optional: validate pickup rows with a Pydantic model so bad input returns 422, not 500",
+    "Optional: format the pickup preview Avg with toFixed(2)",
+    "Optional: reset the mtech file input value after parsing",
+    "Optional: normalise farm.integrator case (header shows 'undefined')"
+  ],
+  "critical_code_review_comments": [
+    "mtech_apply pickup: the index is keyed on shed+birds+kg only. If one import has two rows with the same key on different dates, the second updates the first instead of inserting. Very unlikely in practice.",
+    "mtech_parse 422 message still mentions only Flock Record Card / Farm Feed Transactions in the exception branch; it should mention Pickup Report too."
+  ],
+  "updated_files": ["/app/backend/tests/test_mtech_pickup.py", "/app/backend/tests/ui_pickup_setup.py"],
+  "success_rate": {"backend": "100% (32/32 incl. mtech_overlay + catch_dedupe regressions)", "frontend": "100%"},
+  "seed_data_creation": "TEST_ users/farms/batches created and cleaned up; owner data untouched",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_mtech_pickup.py with REACT_APP_BACKEND_URL exported. For the UI, run ui_pickup_setup.py (prints email, token, batch id, farm id), set localStorage pr_token, open /batches/{id}, click batch-mtech-import-btn, then set_input_files on mtech-file-input. Toasts can be read via [data-sonner-toast]."
+}

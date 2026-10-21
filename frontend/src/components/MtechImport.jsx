@@ -63,7 +63,7 @@ const PickupSummary = ({ r, entity }) => {
             <tr key={`${x.date}-${x.shed}`} className="border-t" data-testid={`mtech-pickup-row-${x.date}-${x.shed}`}>
               <td className="py-1">{x.date}</td><td className="font-bold">{x.shed}</td>
               <td className="text-right font-num">{x.age}</td><td className="text-right font-num">{fmtInt(x.birds)}</td>
-              <td className="text-right font-num">{fmtInt(x.total_kg)}</td><td className="text-right font-num">{x.actual}</td>
+              <td className="text-right font-num">{fmtInt(x.total_kg)}</td><td className="text-right font-num">{x.actual != null ? Number(x.actual).toFixed(2) : "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -152,7 +152,7 @@ export const MtechImport = ({ open, onOpenChange, batch, onSaved }) => {
           {busy === "parse" ? <Loader2 className="animate-spin text-[#0F2942]" /> : <FileUp className="text-[#0F2942]" />}
           <span className="font-semibold text-[#0F2942]">{busy === "parse" ? "Reading PDFs…" : "Choose MTech PDF files"}</span>
           <span className="text-xs text-slate-500">You can pick all three files at once.</span>
-          <input type="file" accept="application/pdf" multiple className="hidden" onChange={(e) => onFiles([...e.target.files])} data-testid="mtech-file-input" />
+          <input type="file" accept="application/pdf" multiple className="hidden" onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} data-testid="mtech-file-input" />
         </label>
         <div className="space-y-3">
           {results.map((r, i) => (

@@ -22,6 +22,15 @@ const Back = () => {
   return <button onClick={() => nav(-1)} className="flex items-center gap-1 text-sm text-slate-500 hover:text-[#0F2942] mb-3" data-testid="batch-back-btn"><ArrowLeft size={14} /> Back</button>;
 };
 
+const Section = ({ title, id, children }) => (
+  <section data-testid={`overview-section-${id}`}>
+    <h2 className="font-display text-2xl font-extrabold text-[#0F2942] mb-4 flex items-center gap-3">
+      <span className="w-1.5 h-7 rounded-full bg-[#D4AF37]" />{title}
+    </h2>
+    {children}
+  </section>
+);
+
 export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
   const nav = useNavigate();
   const [data, setData] = useState(null);
@@ -82,7 +91,7 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
   return (
     <div data-testid={embedded ? "home-current-batch" : "batch-detail"}>
       {!embedded && <Back />}
-      <PageHeader eyebrow={`${eyebrowPrefix}${farm.name} · ${INTEGRATORS[farm.integrator]} · placed ${batch.placement_date}${active ? "" : " · finished"}`} title={batch.name}>
+      <PageHeader eyebrow={`${eyebrowPrefix}${farm.name} · ${INTEGRATORS[farm.integrator] || farm.integrator || ""} · placed ${batch.placement_date}${active ? "" : " · finished"}`} title={batch.name}>
         <Button onClick={() => setCatchOpen(true)} className="rounded-full h-11 bg-[#D4AF37] hover:bg-[#c29d2c] text-[#0F2942] font-bold" data-testid="batch-add-catch-btn"><ClipboardPaste size={16} /> Paste catch</Button>
         <Button variant="outline" onClick={() => setMtechOpen(true)} className="rounded-full h-11 border-[#0F2942]" data-testid="batch-mtech-import-btn"><FileUp size={16} /> Import MTech</Button>
         {active ? (
@@ -93,17 +102,21 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
         <Button variant="outline" onClick={() => setEditOpen(true)} className="rounded-full h-11" data-testid="batch-edit-btn"><Pencil size={16} /> Edit</Button>
         <Button variant="outline" onClick={remove} className="rounded-full h-11 text-red-600" data-testid="batch-delete-btn"><Trash2 size={16} /></Button>
       </PageHeader>
-      <Tabs defaultValue="sheds">
+      <Tabs defaultValue="overview">
         <TabsList className="rounded-full mb-6 h-auto max-w-full overflow-x-auto flex-nowrap justify-start">
-          {["sheds", "results", "catches", "daily", "feed"].map((t) => (
-            <TabsTrigger key={t} value={t} className="rounded-full px-5 py-2 capitalize" data-testid={`batch-tab-${t}`}>{t === "daily" ? "Morts" : t}</TabsTrigger>
+          {[["overview", "Sheds, results & feed"], ["catches", "Catches"], ["daily", "Morts"]].map(([t, l]) => (
+            <TabsTrigger key={t} value={t} className="rounded-full px-5 py-2 whitespace-nowrap" data-testid={`batch-tab-${t}`}>{l}</TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="sheds"><ShedsTab data={data} onChange={load} /></TabsContent>
-        <TabsContent value="results"><ResultsTab data={data} /></TabsContent>
+        <TabsContent value="overview">
+          <div className="space-y-12" data-testid="batch-overview">
+            <Section title="Sheds" id="sheds"><ShedsTab data={data} onChange={load} /></Section>
+            <Section title="Results" id="results"><ResultsTab data={data} /></Section>
+            <Section title="Feed" id="feed"><FeedTab data={data} onChange={load} /></Section>
+          </div>
+        </TabsContent>
         <TabsContent value="catches"><CatchesTab data={data} onChange={load} onAdd={() => setCatchOpen(true)} /></TabsContent>
         <TabsContent value="daily"><DailyTab data={data} onChange={load} /></TabsContent>
-        <TabsContent value="feed"><FeedTab data={data} onChange={load} /></TabsContent>
       </Tabs>
       <BatchDialog open={editOpen} onOpenChange={setEditOpen} farms={farms} batch={batch} onSaved={load} />
       <MtechImport open={mtechOpen} onOpenChange={setMtechOpen} batch={batch} onSaved={load} />

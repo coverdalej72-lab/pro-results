@@ -233,6 +233,11 @@ class ShedIn(BaseModel):
 class FarmIn(BaseModel):
     name: str
     integrator: str = "baiada"
+
+    @field_validator("integrator")
+    @classmethod
+    def _integ(cls, v):
+        return (v or "other").strip().lower()
     sheds: List[ShedIn] = []
     std_weight: float = 2.45
     cfcr_factor: float = 0.27
@@ -282,12 +287,24 @@ class FeedIn(BaseModel):
     kg: float
 
 
+class PickupRow(BaseModel):
+    entity: Optional[str] = None
+    date: str
+    shed: str
+    age: Optional[int] = None
+    birds: int = Field(gt=0)
+    total_kg: float = Field(gt=0)
+    actual: Optional[float] = None
+
+    _d = field_validator("date")(lambda cls, v: iso_date(v))
+
+
 class MtechApplyIn(BaseModel):
     type: str
     entity: Optional[str] = None
     sheds: Optional[list] = None
     deliveries: Optional[list] = None
-    rows: Optional[list] = None
+    rows: Optional[List[PickupRow]] = None
 
 
 class CatchRow(BaseModel):
@@ -902,13 +919,13 @@ async def mtech_apply(batch_id: str, body: MtechApplyIn, user=Depends(get_curren
         for c in existing:
             index.setdefault((norm_shed(c["shed"]), int(c["birds"]), round(float(c["total_kg"]), 1)), c)
         inserted = updated = 0
-        for r in body.rows or []:
+        for r in [x.model_dump() for x in body.rows or []]:
             if body.entity and r.get("entity") and r["entity"] != body.entity:
                 continue
             k = (norm_shed(r["shed"]), int(r["birds"]), round(float(r["total_kg"]), 1))
             match = index.get(k)
             if match:
-                await db.catches.update_one({"id": match["id"]}, {"$set": {"date": r["date"], "age": r.get("age")}})
+                await db.catches.update_one({"id": match["id"]}, {"$set": {"date": r["date"], "age": r.get("age"), "actual": r.get("actual") or match.get("actual"), "source": "mtech"}})
                 updated += 1
                 continue
             doc = {"id": new_id(), "batch_id": batch_id, "user_id": user["id"], "date": r["date"], "grower": "",
