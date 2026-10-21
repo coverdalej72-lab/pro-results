@@ -22,6 +22,10 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 - All of the above; tested by testing agent (iteration_1) – all flows passed
 - Fixes after test: lockout keyed by email, local-date defaults, AI JSON error 422, charts start at 0, morts headers
 
+- Sign-in hardening (in-memory token fallback, show password, inline errors)
+- Forgot/reset password via Emergent-managed Resend email (1h single-use hashed tokens, /reset-password page); tested iteration_3 – all passed
+- Note: FRONTEND_URL in backend/.env sets the reset link domain – update after deploying to a custom domain
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve
