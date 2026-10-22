@@ -1,6 +1,56 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, errMsg, fmt, fmtInt } from "../../lib/api";
+import { Plus, X } from "lucide-react";
+import { api, errMsg, fmt, fmtInt, today } from "../../lib/api";
+
+const AddCatch = ({ batch, shed, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ date: today(), age: "", birds: "", total_kg: "", estimate: "" });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = async () => {
+    const birds = parseInt(f.birds, 10);
+    const kg = parseFloat(f.total_kg);
+    if (!birds || !kg) return toast.error("Enter birds and total kg");
+    try {
+      const { data } = await api.post(`/batches/${batch.id}/catches`, { rows: [{
+        date: f.date, shed: String(shed.label), age: f.age === "" ? null : parseFloat(f.age), birds, total_kg: kg,
+        estimate: f.estimate === "" ? null : parseFloat(f.estimate), actual: Math.round((kg / birds) * 1000) / 1000,
+      }] });
+      if (data.inserted) {
+        toast.success(`Catch added to shed ${shed.label}`);
+        setF({ ...f, birds: "", total_kg: "", estimate: "" });
+        setOpen(false);
+        onChange();
+      } else toast.warning("That catch is already saved for this shed");
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  if (!open)
+    return (
+      <button onClick={() => setOpen(true)} className="w-full mt-2 flex items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 py-2 text-xs font-semibold text-[#0F2942] hover:border-[#D4AF37] hover:bg-[#FEF3C7]/50 transition-colors" data-testid={`shed-card-add-catch-${shed.label}`}>
+        <Plus size={14} /> Add catch
+      </button>
+    );
+  const avg = parseInt(f.birds, 10) && parseFloat(f.total_kg) ? (parseFloat(f.total_kg) / parseInt(f.birds, 10)).toFixed(3) : "—";
+  const inp = "h-9 w-full rounded-md border border-slate-200 px-2 text-sm font-num focus:outline-none focus:border-[#D4AF37]";
+  return (
+    <div className="mt-2 rounded-xl border bg-slate-50 p-2 space-y-2" data-testid={`shed-card-catch-form-${shed.label}`}>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">New catch · avg {avg}</span>
+        <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-700" data-testid={`shed-card-catch-cancel-${shed.label}`}><X size={14} /></button>
+      </div>
+      <input type="date" className={inp} value={f.date} onChange={set("date")} data-testid={`shed-card-catch-date-${shed.label}`} />
+      <div className="grid grid-cols-2 gap-2">
+        <input type="number" inputMode="numeric" placeholder="Birds" className={inp} value={f.birds} onChange={set("birds")} data-testid={`shed-card-catch-birds-${shed.label}`} />
+        <input type="number" inputMode="decimal" placeholder="Total kg" className={inp} value={f.total_kg} onChange={set("total_kg")} data-testid={`shed-card-catch-kg-${shed.label}`} />
+        <input type="number" inputMode="numeric" placeholder="Age" className={inp} value={f.age} onChange={set("age")} data-testid={`shed-card-catch-age-${shed.label}`} />
+        <input type="number" inputMode="decimal" step="0.01" placeholder="Estimate kg" className={inp} value={f.estimate} onChange={set("estimate")} data-testid={`shed-card-catch-estimate-${shed.label}`} />
+      </div>
+      <button onClick={save} className="w-full h-9 rounded-full bg-[#D4AF37] hover:bg-[#c29d2c] text-[#0F2942] text-sm font-bold transition-colors" data-testid={`shed-card-catch-save-${shed.label}`}>Save catch</button>
+    </div>
+  );
+};
 
 const key = (s) => String(s).trim().toLowerCase().replace("shed", "").trim();
 
@@ -87,6 +137,7 @@ const ShedCard = ({ batch, shed, catches, onChange, i }) => (
           </tbody>
         </table>
       )}
+      {batch.status === "active" && <AddCatch batch={batch} shed={shed} onChange={onChange} />}
     </div>
   </div>
 );
