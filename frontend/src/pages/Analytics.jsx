@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { api, fmt } from "../lib/api";
 import { PageHeader, StatCard, Empty } from "../components/StatCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { BatchCompare } from "../components/BatchCompare";
 
 const Chart = ({ title, children, testId }) => (
   <div className="rounded-2xl border bg-white p-5 rise" data-testid={testId}>
@@ -45,6 +46,11 @@ export default function Analytics() {
           </SelectContent>
         </Select>
       </PageHeader>
+      <div className="mb-10">
+        <h2 className="font-display text-2xl font-bold text-[#0F2942] mb-1">Batch vs batch</h2>
+        <p className="text-sm text-slate-500 mb-4">Pick two batches to see which numbers improved and by how much.</p>
+        <BatchCompare />
+      </div>
       {data.length === 0 ? (
         <Empty testId="analytics-empty" title="No batch history yet" text="Once you have batches with catches and feed, you will see FCR, CFCR, cAge and weight trends here." />
       ) : (
