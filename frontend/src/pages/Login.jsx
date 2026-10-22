@@ -55,7 +55,7 @@ export default function Login() {
       <div className="flex items-center p-6 sm:p-12">
         <form onSubmit={submit} className="w-full max-w-md rise" data-testid="auth-form">
           <div className="font-display font-extrabold text-3xl text-[#0F2942] mb-1">
-            Pro<span className="text-[#D4AF37]">Results</span>
+            FlockPro <span className="text-[#D4AF37]">Results</span>
           </div>
           <p className="text-slate-500 mb-8">{mode === "login" ? "Sign in to your farms" : mode === "register" ? "Create your grower account" : "Enter your email and we'll send you a reset link"}</p>
           <div className="flex gap-1 p-1 bg-slate-100 rounded-full mb-6 w-fit">

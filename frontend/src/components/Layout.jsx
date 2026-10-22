@@ -24,9 +24,9 @@ export default function Layout({ children }) {
       <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/80 border-b border-slate-200">
         <div className="max-w-[1760px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button onClick={() => nav("/")} className="flex items-center gap-2" data-testid="brand-home-link">
-            <span className="w-9 h-9 rounded-lg bg-[#0F2942] grid place-items-center text-[#D4AF37] font-display font-extrabold text-lg">P</span>
+            <span className="w-9 h-9 rounded-lg bg-[#0F2942] grid place-items-center text-[#D4AF37] font-display font-extrabold text-lg">F</span>
             <span className="font-display font-extrabold text-xl tracking-tight text-[#0F2942]">
-              Pro<span className="text-[#D4AF37]">Results</span>
+              FlockPro <span className="text-[#D4AF37]">Results</span>
             </span>
           </button>
           <nav className="hidden md:flex items-center gap-1">

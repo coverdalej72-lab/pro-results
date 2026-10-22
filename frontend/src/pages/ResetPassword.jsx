@@ -34,7 +34,7 @@ export default function ResetPassword() {
   return (
     <div className="min-h-screen flex items-center p-6 sm:p-12 grain">
       <form onSubmit={submit} className="w-full max-w-md mx-auto bg-white border rounded-2xl p-8 rise" data-testid="reset-form">
-        <div className="font-display font-extrabold text-3xl text-[#0F2942] mb-1">Pro<span className="text-[#D4AF37]">Results</span></div>
+        <div className="font-display font-extrabold text-3xl text-[#0F2942] mb-1">FlockPro <span className="text-[#D4AF37]">Results</span></div>
         <p className="text-slate-500 mb-6">Choose a new password</p>
         {!token ? (
           <div className="text-sm text-red-600" data-testid="reset-missing-token">This reset link is missing its code. Request a new one from the sign-in page.</div>

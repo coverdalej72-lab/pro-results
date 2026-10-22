@@ -50,6 +50,7 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 
 - Batch overview reworked for wide screens (container 1760px; 8 stat cards per row; sheds | settlement; ranking | charts; shed table | feed with scrolling feed list; 4 overlay charts per row) – owner page height at 1920 cut from ~5920px to ~3970px (iteration_19)
 - 2026-10-22: Collapsible sections on batch overview (Sheds, Settlement, Ranking & charts, Shed table, Feed, 12-month graphs) – fold state remembered per browser (localStorage `pr-folded`); component `batch/Fold.jsx`
+- 2026-10-22: App renamed to "FlockPro Results" (sign-in, reset password, top bar logo "F", browser tab title, email sender name)
 
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower

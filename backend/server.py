@@ -1075,7 +1075,7 @@ async def overlay(batch_id: Optional[str] = None, user=Depends(get_current_user)
 
 @api.get("/")
 async def root():
-    return {"message": "Pro Results API"}
+    return {"message": "FlockPro Results API"}
 
 
 app.include_router(api)
