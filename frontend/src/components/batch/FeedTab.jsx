@@ -31,7 +31,7 @@ export const FeedTab = ({ data, onChange }) => {
   return (
     <div className="grid lg:grid-cols-5 gap-6">
       <div className="lg:col-span-3 space-y-4">
-        <div className="rounded-2xl border bg-white p-5 grid sm:grid-cols-4 gap-3 items-end">
+        <div className="rounded-2xl border bg-white p-5 grid sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-2 gap-3 items-end">
           <div><Label>Date</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="feed-date-input" /></div>
           <div>
             <Label>Type</Label>
@@ -43,9 +43,9 @@ export const FeedTab = ({ data, onChange }) => {
           <div><Label>Kg delivered</Label><Input type="number" value={f.kg} onChange={(e) => setF({ ...f, kg: e.target.value })} data-testid="feed-kg-input" /></div>
           <Button onClick={add} disabled={!f.kg} className="rounded-full h-10 bg-[#0F2942] hover:bg-[#173A5E]" data-testid="feed-add-btn">Add delivery</Button>
         </div>
-        <div className="rounded-2xl border bg-white overflow-x-auto">
+        <div className="rounded-2xl border bg-white overflow-auto max-h-[420px]">
           <table className="w-full text-sm" data-testid="feed-table">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 sticky top-0">
               <tr><th className="px-4 py-3 text-left">Date</th><th className="px-4 py-3 text-left">Type</th><th className="px-4 py-3 text-right">Kg</th><th /></tr>
             </thead>
             <tbody>

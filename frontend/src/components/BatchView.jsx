@@ -107,7 +107,7 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
               <ResultsTab
                 data={data}
                 sheds={<div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div>}
-                ranking={<ShedRanking data={data} stacked />}
+                ranking={<ShedRanking data={data} />}
                 feed={<FeedTab data={data} onChange={load} />}
               />
             </section>

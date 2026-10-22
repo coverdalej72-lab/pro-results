@@ -1,0 +1,50 @@
+{
+  "summary": "Tested the wider batch overview layout (frontend only). Owner's real 12-shed batch '123' checked view-only at 1920/1440/1280/768/390. A TEST_ 6-shed batch was used for the interaction tests. The grid structure matches the spec: 8 stat cards in one row from xl, sheds in a 5/3/2/1-per-row grid, settlement and ranking in a 380px right column, 2 charts side by side, results table next to feed at 2xl, 4 overlay charts in a row at 2xl. Nothing is clipped and the page never scrolls sideways at any width. On mobile everything stacks in one column. All interactions work. The main goal FAILED: the owner's page at 1920 is 6187px tall, more than the ~5920px before.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResultsTab feed row (2xl)", "issue": "The owner's batch has 50 feed deliveries, so FeedTab is 2414px tall while the results table next to it is only 566px. That leaves about 1850px of empty space under the table at 1920, and it is why the page got taller (6187px vs ~5920px). Fix: cap the feed-table wrapper height and let it scroll (e.g. max-h-[560px] overflow-y-auto with a sticky header), or show the feed summary first and collapse the list.", "selector": "[data-testid='overview-section-feed'] [data-testid='feed-table']", "priority": "HIGH"},
+      {"component": "ResultsTab sheds/right column (xl)", "issue": "The right column (settlement 906px + ranking 1120px, about 2050px) is taller than the 12-shed grid (1362px) at 1920. That leaves about 650px of empty space under the shed cards. Fix: show the two ranking lists side by side under the shed grid, or cap the settlement card height.", "selector": "[data-testid='overview-settlement'], [data-testid='shed-ranking']", "priority": "MEDIUM"},
+      {"component": "FeedTab add form at half width", "issue": "At 2xl the feed form is squeezed into 3/5 of half the screen. The date input text is cut off (scrollWidth 142 vs clientWidth 102).", "selector": "[data-testid='feed-date-input']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Owner batch overview at 1440 and 1280", "issues": ["Page height is about 7180px. The feed section is full width (2414px) below the table because the side-by-side only starts at 2xl. A capped-height feed list would cut this a lot too."]}
+    ]
+  },
+  "measurements_owner_batch_123": {
+    "1920": "docH 6187; 8 stats in 1 row; sheds 5/5/2 per row; grid 1292w x 1362h; right col settlement 906h + ranking 1120h; charts 840w each side by side; table 566h | feed 2414h; overlay 4 in a row",
+    "1440": "docH 7181; sheds 3 per row; table and feed stacked",
+    "1280": "docH 7197",
+    "768": "docH 10513; stats 4x2; sheds 2 per row; right column stacked below",
+    "390": "docH 15201; single column; results table scrolls inside its overflow-x-auto wrapper; scrollWidth == 390"
+  },
+  "test_report_links": ["/app/backend/tests/ui_wide_layout_setup.py"],
+  "action_items": [
+    "Bring the 1920 page height below the old ~5920px: cap the feed table height with internal scroll (the biggest win, about 1850px of empty space)",
+    "Balance the xl two-column row: move the ranking lists side by side under the shed grid, or make the right column shorter",
+    "Give the feed add form more room when it sits at half width (date input cut off)"
+  ],
+  "critical_code_review_comments": [
+    "ResultsTab: the 2xl:grid-cols-2 row uses items-start, but the two sides can never be close in height when there are many feed rows. The feed list needs a max height.",
+    "FeedTab: inner lg:grid-cols-5 is based on screen width, not the width of its container. At 2xl half width the form and summary are cramped. Use a 1-column layout or container queries when it is embedded.",
+    "ResultsTab line 96/111: the Diff column uses px-4 py-3 while the other cells use px-3 py-2, so row heights are uneven (this was already there).",
+    "OverlayCharts line 53: two Box elements sit on one line after '</Box>'. This is only formatting."
+  ],
+  "passed_tests": [
+    "Shed card catch list scrolls inside the card: 10 catches, scrollHeight 314 > clientHeight 160, overflow-y auto",
+    "Placement input saves on Enter (Shed 2 -> 12345, toast shown, value kept)",
+    "All caught checkbox works: Shed 3 shows Morts (auto) 9,500 and Left 0. Playwright's .check() reports a false failure because the checkbox only changes after the API reloads",
+    "Add catch form on a shed card saves (Shed 4 went from 1 to 2 catches)",
+    "Feed add and delete work, totals update",
+    "Paste catch dialog opens, parses and closes with Escape",
+    "Batch finished goes to /batches",
+    "No sideways scrolling at 1920/1440/1280/768/390"
+  ],
+  "updated_files": ["/app/backend/tests/ui_wide_layout_setup.py"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (all interactions pass; page-height goal not met)"},
+  "seed_data_creation": "TEST_ user test_ui_wide_*@example.com with a 6-shed batch was created and then fully deleted (user, farm, batch, catches, feed).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run REACT_APP_BACKEND_URL=... python backend/tests/ui_wide_layout_setup.py. It prints a token; set localStorage pr_token and open /batches/{batch}. Shed 1 has 10 catches for the scroll test. For layout, log the owner in through the API and set pr_token. Open Home, which embeds batch 123, and measure document.documentElement.scrollHeight at 1920x1080 (baseline before the change ~5920, now 6187). Clean up by deleting users whose email matches ^test_ and all docs with their user_id."
+}

@@ -36,16 +36,15 @@ export const ResultsTab = ({ data, sheds: shedsNode = null, ranking = null, feed
 
       <div className="grid xl:grid-cols-[1fr_380px] gap-6 items-start">
         <div>{shedsNode}</div>
-        <div className="space-y-6">
-          <div data-testid="overview-settlement">
-            <h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Settlement summary</h3>
-            <SettlementCard data={data} />
-          </div>
-          {ranking}
+        <div data-testid="overview-settlement">
+          <h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Settlement summary</h3>
+          <SettlementCard data={data} />
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid xl:grid-cols-2 gap-6 items-start">
+        <div>{ranking}</div>
+        <div className="grid md:grid-cols-2 gap-4 xl:pt-10">
           <ChartBox title="Avg weight by shed" testId="chart-shed-weights">
           <ResponsiveContainer>
             <BarChart data={shedChart}>
@@ -74,6 +73,7 @@ export const ResultsTab = ({ data, sheds: shedsNode = null, ranking = null, feed
             <div className="h-full grid place-items-center text-sm text-slate-400">Log daily morts to see the trend</div>
           )}
           </ChartBox>
+        </div>
       </div>
 
       <div className="grid 2xl:grid-cols-2 gap-6 items-start">
