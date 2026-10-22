@@ -40,7 +40,7 @@ export const OverlayCharts = ({ batchId }) => {
   const sub = `${rows.length} batch${rows.length === 1 ? "" : "es"} placed in the last 12 months`;
 
   return (
-    <div className="grid lg:grid-cols-2 gap-4" data-testid="overlay-charts">
+    <div className="grid md:grid-cols-2 2xl:grid-cols-4 gap-4" data-testid="overlay-charts">
       <Box title="Cumulative mortality % by age" sub={sub} testId="overlay-mortality" empty={mort.length ? null : "Import MTech flock cards or log morts to see mortality by age"}>
         <LineChart data={mort}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

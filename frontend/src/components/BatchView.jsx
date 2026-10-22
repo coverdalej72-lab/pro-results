@@ -23,14 +23,6 @@ const Back = () => {
   return <button onClick={() => nav(-1)} className="flex items-center gap-1 text-sm text-slate-500 hover:text-[#0F2942] mb-3" data-testid="batch-back-btn"><ArrowLeft size={14} /> Back</button>;
 };
 
-const Section = ({ title, id, children }) => (
-  <section data-testid={`overview-section-${id}`}>
-    <h2 className="font-display text-2xl font-extrabold text-[#0F2942] mb-4 flex items-center gap-3">
-      <span className="w-1.5 h-7 rounded-full bg-[#D4AF37]" />{title}
-    </h2>
-    {children}
-  </section>
-);
 
 export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
   const nav = useNavigate();
@@ -110,11 +102,15 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
           ))}
         </TabsList>
         <TabsContent value="overview">
-          <div className="space-y-12" data-testid="batch-overview">
-            <Section title="Results" id="results">
-              <ResultsTab data={data} afterStats={<div className="space-y-8"><div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div><ShedRanking data={data} /></div>} />
-            </Section>
-            <Section title="Feed" id="feed"><FeedTab data={data} onChange={load} /></Section>
+          <div className="space-y-6" data-testid="batch-overview">
+            <section data-testid="overview-section-results">
+              <ResultsTab
+                data={data}
+                sheds={<div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div>}
+                ranking={<ShedRanking data={data} stacked />}
+                feed={<FeedTab data={data} onChange={load} />}
+              />
+            </section>
           </div>
         </TabsContent>
         <TabsContent value="catches"><CatchesTab data={data} onChange={load} onAdd={() => setCatchOpen(true)} /></TabsContent>

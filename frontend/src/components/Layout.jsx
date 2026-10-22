@@ -22,7 +22,7 @@ export default function Layout({ children }) {
       <div aria-hidden className="fixed inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: `url(${bgUrl || "/my-farm.jpg"})` }} data-testid="app-background" />
       <div aria-hidden className="fixed inset-0 -z-10 bg-gradient-to-b from-slate-50/85 via-slate-50/90 to-slate-50/95" />
       <header className="sticky top-0 z-30 backdrop-blur-xl bg-white/80 border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1760px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button onClick={() => nav("/")} className="flex items-center gap-2" data-testid="brand-home-link">
             <span className="w-9 h-9 rounded-lg bg-[#0F2942] grid place-items-center text-[#D4AF37] font-display font-extrabold text-lg">P</span>
             <span className="font-display font-extrabold text-xl tracking-tight text-[#0F2942]">
@@ -44,7 +44,7 @@ export default function Layout({ children }) {
           </div>
         </div>
       </header>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">{children}</main>
+      <main className="max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">{children}</main>
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 backdrop-blur-xl border-t border-slate-200 grid grid-cols-4">
         {NAV.map((n) => (
           <NavLink

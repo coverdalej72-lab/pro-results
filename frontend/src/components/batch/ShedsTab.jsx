@@ -81,7 +81,7 @@ const PlacedInput = ({ batch, shed, onChange }) => {
       onChange={(e) => setV(e.target.value)}
       onBlur={save}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className="w-full bg-white/10 border border-white/20 rounded-lg px-2 py-1 font-num text-xl font-bold text-white placeholder:text-slate-400 focus:outline-none focus:border-[#D4AF37]"
+      className="w-full bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 font-num text-base font-bold text-white placeholder:text-slate-400 focus:outline-none focus:border-[#D4AF37]"
       data-testid={`shed-card-placed-input-${shed.label}`}
     />
   );
@@ -89,14 +89,14 @@ const PlacedInput = ({ batch, shed, onChange }) => {
 
 const ShedCard = ({ batch, shed, catches, onChange, i }) => (
   <div className="rise rounded-2xl border bg-white overflow-hidden flex flex-col" style={{ animationDelay: `${i * 40}ms` }} data-testid={`shed-card-${shed.label}`}>
-    <div className="bg-[#0F2942] text-white p-4">
+    <div className="bg-[#0F2942] text-white p-3">
       <div className="flex items-center justify-between">
-        <div className="font-display text-2xl font-extrabold">Shed {shed.label}</div>
+        <div className="font-display text-xl font-extrabold">Shed {shed.label}</div>
         <span className="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37]">{catches.length} catch{catches.length === 1 ? "" : "es"}</span>
       </div>
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300 mt-3 mb-1">Birds placed</div>
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300 mt-2 mb-1">Birds placed</div>
       <PlacedInput key={shed.placed} batch={batch} shed={shed} onChange={onChange} />
-      <label className="flex items-center gap-2 mt-3 text-xs text-slate-200 cursor-pointer select-none">
+      <label className="flex items-center gap-2 mt-2 text-[11px] text-slate-200 cursor-pointer select-none">
         <input
           type="checkbox"
           className="accent-[#D4AF37] w-4 h-4"
@@ -105,12 +105,12 @@ const ShedCard = ({ batch, shed, catches, onChange, i }) => (
           onChange={(e) => updateShed(batch, shed, { done: e.target.checked }, e.target.checked ? `Shed ${shed.label} marked all caught` : `Shed ${shed.label} reopened`, onChange)}
           data-testid={`shed-card-done-${shed.label}`}
         />
-        All caught (work out morts automatically)
+        All caught (auto morts)
       </label>
     </div>
     <div className="grid grid-cols-3 gap-px bg-slate-100 text-center">
       {[[shed.morts_auto ? "Morts (auto)" : "Morts", fmtInt(shed.morts)], ["Caught", fmtInt(shed.caught)], ["Left", fmtInt(shed.remaining)], ["Avg wt", fmt(shed.avg_weight, 3)], ["Avg age", fmt(shed.avg_age, 1)], ["Liv %", fmt(shed.liveability_pct, 1)], ["MTech inv.", fmtInt(shed.inventory)], ["Last weigh", fmt(shed.last_weight, 3)], ["Weigh day", shed.last_weight_age ?? "—"]].map(([l, v]) => (
-        <div key={l} className="bg-white py-2">
+        <div key={l} className="bg-white py-1.5">
           <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">{l}</div>
           <div className="font-num font-bold text-sm">{v}</div>
         </div>
@@ -120,6 +120,7 @@ const ShedCard = ({ batch, shed, catches, onChange, i }) => (
       {catches.length === 0 ? (
         <div className="text-xs text-slate-400 py-2" data-testid={`shed-card-no-catches-${shed.label}`}>No catches yet</div>
       ) : (
+        <div className="max-h-40 overflow-y-auto">
         <table className="w-full text-xs">
           <thead className="text-slate-400 uppercase text-[10px]">
             <tr><th className="text-left py-1">Date</th><th className="text-right">Age</th><th className="text-right">Birds</th><th className="text-right">Avg</th><th className="text-right">Kg</th></tr>
@@ -136,6 +137,7 @@ const ShedCard = ({ batch, shed, catches, onChange, i }) => (
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {batch.status === "active" && <AddCatch batch={batch} shed={shed} onChange={onChange} />}
     </div>
@@ -145,7 +147,7 @@ const ShedCard = ({ batch, shed, catches, onChange, i }) => (
 export const ShedsTab = ({ data, onChange }) => {
   const { batch, sheds, catches } = data;
   return (
-    <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" data-testid="shed-cards-grid">
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[1700px]:grid-cols-5 gap-3" data-testid="shed-cards-grid">
       {sheds.map((s, i) => (
         <ShedCard key={s.label} i={i} batch={batch} shed={s} catches={catches.filter((c) => key(c.shed) === key(s.label))} onChange={onChange} />
       ))}
