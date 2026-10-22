@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ImageUp, Loader2, Trash2 } from "lucide-react";
+import { ImageUp, Loader2, Trash2, Sun, Moon, Check } from "lucide-react";
 import { api, errMsg } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader } from "../components/StatCard";
@@ -18,6 +18,53 @@ const Card = ({ title, sub, children, testId }) => (
     {children}
   </div>
 );
+
+const THEMES = [
+  ["navy", "Navy & Gold", "#0F2942", "#D4AF37"],
+  ["green", "Green Farm", "#14532D", "#EAB308"],
+  ["red", "Red", "#7F1D1D", "#E5B23A"],
+];
+
+const ThemeCard = () => {
+  const { user, setUser } = useAuth();
+  const theme = user?.theme || "navy";
+  const mode = user?.mode || "light";
+
+  const pick = async (next) => {
+    const prev = user;
+    setUser({ ...user, ...next });
+    try {
+      const { data } = await api.put("/profile/theme", { theme, mode, ...next });
+      setUser((u) => ({ ...u, ...data }));
+    } catch (e) {
+      setUser(prev);
+      toast.error(errMsg(e));
+    }
+  };
+
+  return (
+    <Card title="Theme" sub="Pick your colours and light or dark mode. Saved to your account, so it follows you to any phone or computer." testId="settings-theme-card">
+      <div className="grid grid-cols-3 gap-3 mb-5">
+        {THEMES.map(([v, l, c1, c2]) => (
+          <button key={v} type="button" onClick={() => pick({ theme: v })} data-testid={`settings-theme-${v}`}
+            className={`relative rounded-xl border-2 p-3 text-left transition-colors ${theme === v ? "border-[#D4AF37]" : "border-slate-200 hover:border-slate-300"}`}>
+            <div className="flex h-10 rounded-lg overflow-hidden mb-2"><span className="flex-[3]" style={{ background: c1 }} /><span className="flex-1" style={{ background: c2 }} /></div>
+            <div className="text-sm font-semibold text-slate-700">{l}</div>
+            {theme === v && <Check size={16} className="absolute top-2 right-2 text-white" />}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        {[["light", "Light", Sun], ["dark", "Dark", Moon]].map(([v, l, Icon]) => (
+          <button key={v} type="button" onClick={() => pick({ mode: v })} data-testid={`settings-mode-${v}`}
+            className={`flex-1 h-12 rounded-xl border-2 font-semibold inline-flex items-center justify-center gap-2 transition-colors ${mode === v ? "border-[#D4AF37] bg-[#FEF3C7] text-[#0F2942]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
+            <Icon size={16} /> {l}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+};
 
 const BackgroundCard = () => {
   const { user, setUser, bgUrl } = useAuth();
@@ -113,6 +160,7 @@ export default function Settings() {
           </div>
         </Card>
         <BackgroundCard />
+        <ThemeCard />
       </div>
       <div className="mt-12" data-testid="settings-farms-section">
         <Farms />

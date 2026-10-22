@@ -29,6 +29,12 @@ export const AuthProvider = ({ children }) => {
   }, [user, loadBg]);
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = (user && user.theme) || "navy";
+    root.classList.toggle("dark", !!user && user.mode === "dark");
+  }, [user]);
+
+  useEffect(() => {
     return () => {
       if (bgUrl) URL.revokeObjectURL(bgUrl);
     };

@@ -10,7 +10,7 @@ import json
 import uuid
 import logging
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 import bcrypt
 import jwt
@@ -81,7 +81,8 @@ def set_auth_cookies(response: Response, user):
 def public_user(u):
     return {"id": u["id"], "email": u["email"], "name": u.get("name", ""), "role": u.get("role", "grower"),
             "business_name": u.get("business_name", ""), "integrator": u.get("integrator", "baiada"),
-            "has_background": bool(u.get("background_path"))}
+            "has_background": bool(u.get("background_path")),
+            "theme": u.get("theme", "navy"), "mode": u.get("mode", "light")}
 
 
 async def get_current_user(request: Request):
@@ -250,6 +251,17 @@ async def update_profile(body: ProfileIn, user=Depends(get_current_user)):
                                "business_name": body.business_name.strip()[:120], "integrator": body.integrator}})
     if body.apply_to_farms:
         await db.farms.update_many({"user_id": user["id"]}, {"$set": {"integrator": body.integrator}})
+    return public_user(await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0}))
+
+
+class ThemeIn(BaseModel):
+    theme: Literal["navy", "green", "red"] = "navy"
+    mode: Literal["light", "dark"] = "light"
+
+
+@api.put("/profile/theme")
+async def update_theme(body: ThemeIn, user=Depends(get_current_user)):
+    await db.users.update_one({"id": user["id"]}, {"$set": {"theme": body.theme, "mode": body.mode}})
     return public_user(await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0}))
 
 
