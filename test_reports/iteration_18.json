@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of Analytics 'Batch vs batch' (BatchCompare), at desktop 1920 and mobile 390. Used 2 fresh TEST_ users with a TEST_ Baiada farm (2.45/0.27/0.074); owner data was not touched. User A has 2601 and 2602 imported via POST /api/history with the exact sheet values. The backend totals match the request exactly: 2601 avg 3.069 / CAge 33.04 / FCR 1.522 / CFCR 1.355 / mort 3.09% / var 2.016%, and 2602 avg 2.823 / 36.40 / 1.576 / 1.475 / 3.11% / 1.541%. Passed: (1) batch-compare is the first section on Analytics, under the page header, and defaults to A=2601 (earlier) and B=2602. (2) The change chips are correct: Ave L/WT -0.246 worse, CAge +3.36 worse, FCR +0.054 worse, CFCR +0.120 worse, 7 day mort +0.348% worse, Mortality % +0.02% worse, card morts -2,145 better, Variance -0.475% better, Kg settled -110,186 worse, Mortality birds +270 worse, Liveability -0.02% worse. The neutral rows (placed +5,774, settled +5,504, avg age +0.03, feed -88,960) have no better/worse label. (3) compare-summary reads '2602 was better on 2 of 11 measures vs 2601'. (4) The pickers work. Swapping (A=2602, B=2601) flips every sign and label, and the summary becomes '2601 was better on 9 of 11'. The same batch on both sides shows all zeros with Minus icons and '0 of 11'. (5) A user with only 1 batch sees compare-empty with the right text and no table. (6) At 390px the page scrollWidth is 390 (no page overflow). The table wrapper is overflow-x:auto (client 356 / scroll 523) and scrolls to show the Change column. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Analytics Batch vs batch (mobile 390)", "issues": ["The Change column, which holds the key information, is off-screen at first. Once the user scrolls right, the Measure label column scrolls away, so the chips have no label. Suggest a sticky first column (sticky left-0 bg-white) or hiding the neutral rows' values on mobile."]},
+      {"screen": "Analytics Batch vs batch", "issues": ["The user can pick the same batch on both sides (shows all zeros and '0 of 11'). Consider excluding the other picker's selection or showing a hint.", "The labels are 'Earlier batch' / 'Compare with', but the user can pick a newer batch as A. The labels are then misleading. 'Batch A / Batch B' or auto-ordering would avoid this.", "BatchCompare ignores the Analytics 'All farms' filter. Both pickers list batches from all farms. Fine for now, but worth confirming."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/ui_batch_compare_setup.py"],
+  "action_items": [
+    "Optional: make the Measure column sticky in compare-table on mobile",
+    "Optional: prevent picking the same batch in both pickers / clarify the A/B labels"
+  ],
+  "critical_code_review_comments": [
+    "The results fetch in BatchCompare has no .catch and no loading state. If /batches/{id}/results fails, the table never appears and nothing is shown to the user. Add an error toast or fallback.",
+    "The /batches fetch also has no error handling. On failure, batches stays [], which shows the 'Add at least two batches' message, and that message is misleading.",
+    "The useEffect depends on res and refetches only missing ids, so there is no loop. OK. Two quick picker changes can fire duplicate requests (harmless).",
+    "The default pair logic prefers closed batches, sorted by placement_date desc. This is correct for the 2601/2602 history case."
+  ],
+  "updated_files": ["/app/backend/tests/ui_batch_compare_setup.py"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of requested flows (only minor design suggestions)"},
+  "seed_data_creation": "2 TEST_ users (test_ui_compare_a_*, test_ui_compare_b_*) with TEST_BaiadaFarm, plus 2601/2602 history batches and 1 single batch. All deleted afterwards (users 2, farms 2, batches 3).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run REACT_APP_BACKEND_URL=... python backend/tests/ui_batch_compare_setup.py. It prints the tokens (set localStorage pr_token) and the computed totals for 2601/2602. User b has only 1 batch, for the compare-empty test. Clean up by deleting users whose email matches ^test_ and all docs with their user_id."
+}

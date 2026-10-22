@@ -37,11 +37,11 @@ const Delta = ({ a, b, digits, better, suffix }) => {
   );
 };
 
-const Picker = ({ value, onChange, batches, testId }) => (
+const Picker = ({ value, onChange, batches, exclude, testId }) => (
   <Select value={value || ""} onValueChange={onChange}>
     <SelectTrigger className="h-11 rounded-full bg-white" data-testid={testId}><SelectValue placeholder="Choose batch" /></SelectTrigger>
     <SelectContent>
-      {batches.map((b) => <SelectItem key={b.id} value={b.id}>{b.farm_name} · {b.name} ({b.placement_date})</SelectItem>)}
+      {batches.filter((b) => b.id !== exclude).map((b) => <SelectItem key={b.id} value={b.id}>{b.farm_name} · {b.name} ({b.placement_date})</SelectItem>)}
     </SelectContent>
   </Select>
 );
@@ -90,8 +90,8 @@ export const BatchCompare = () => {
   return (
     <div className="rounded-2xl border bg-white overflow-hidden rise" data-testid="batch-compare">
       <div className="p-5 grid sm:grid-cols-2 gap-3 bg-slate-50 border-b">
-        <div><div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Earlier batch</div><Picker value={aId} onChange={setAId} batches={batches} testId="compare-batch-a" /></div>
-        <div><div className="text-[10px] font-bold uppercase tracking-wider text-[#B8860B] mb-1">Compare with</div><Picker value={bId} onChange={setBId} batches={batches} testId="compare-batch-b" /></div>
+        <div><div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Batch A</div><Picker value={aId} onChange={setAId} batches={batches} exclude={bId} testId="compare-batch-a" /></div>
+        <div><div className="text-[10px] font-bold uppercase tracking-wider text-[#B8860B] mb-1">Batch B (compared with A)</div><Picker value={bId} onChange={setBId} batches={batches} exclude={aId} testId="compare-batch-b" /></div>
       </div>
       {A && B && (
         <>
@@ -102,7 +102,7 @@ export const BatchCompare = () => {
             <table className="w-full text-sm" data-testid="compare-table">
               <thead className="bg-[#0F2942] text-white text-[11px] uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3 text-left">Measure</th>
+                  <th className="px-4 py-3 text-left sticky left-0 bg-[#0F2942]">Measure</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap">{nameOf(aId)}</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap text-[#D4AF37]">{nameOf(bId)}</th>
                   <th className="px-4 py-3 text-right">Change</th>
@@ -111,7 +111,7 @@ export const BatchCompare = () => {
               <tbody>
                 {METRICS.map(([k, l, d, dir, s]) => (
                   <tr key={k} className="border-t" data-testid={`compare-row-${k}`}>
-                    <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{l}</td>
+                    <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap sticky left-0 bg-white">{l}</td>
                     <td className="px-4 py-2.5 text-right font-num">{A[k] != null ? `${fmt(A[k], d)}${s}` : "—"}</td>
                     <td className="px-4 py-2.5 text-right font-num font-bold">{B[k] != null ? `${fmt(B[k], d)}${s}` : "—"}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap"><Delta a={A[k]} b={B[k]} digits={d} better={dir} suffix={s} /></td>

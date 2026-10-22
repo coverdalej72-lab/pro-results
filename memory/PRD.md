@@ -46,6 +46,8 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 
 - Farms & sheds moved into Settings (Farms nav removed, /farms redirects to /settings)
 
+- Batch vs batch comparison on Analytics (two pickers, change chips better/worse, summary count) (iteration_18)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve
