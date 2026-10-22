@@ -38,7 +38,7 @@ const AddCatch = ({ batch, shed, onChange }) => {
     <div className="mt-2 rounded-xl border bg-slate-50 p-2 space-y-2" data-testid={`shed-card-catch-form-${shed.label}`}>
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">New catch · avg {avg}</span>
-        <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-700" data-testid={`shed-card-catch-cancel-${shed.label}`}><X size={14} /></button>
+        <button onClick={() => { setOpen(false); setF({ date: today(), age: "", birds: "", total_kg: "", estimate: "" }); }} className="text-slate-400 hover:text-slate-700" data-testid={`shed-card-catch-cancel-${shed.label}`}><X size={14} /></button>
       </div>
       <input type="date" className={inp} value={f.date} onChange={set("date")} data-testid={`shed-card-catch-date-${shed.label}`} />
       <div className="grid grid-cols-2 gap-2">

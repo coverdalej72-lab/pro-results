@@ -42,6 +42,8 @@ User choices: track whole batch (farms, sheds, placements, feed, morts) + paste 
 
 - Settings page: name, farm/business name, grow for Baiada/Inghams/Other (optionally applied to all farms; new farms default to it), background photo upload via Emergent object storage (iteration_16)
 
+- Add catch form on each shed card (active batches; dedupe applies) (iteration_17)
+
 ## Backlog
 - P1: Confirm exact Baiada/Inghams CFCR & cAge formulas with grower
 - P1: Import feed program spreadsheet (xlsx) / daily feed usage vs standard curve

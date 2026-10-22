@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the per-shed 'Add catch' form on batch overview shed cards, at desktop 1920 and mobile 390, with 2 fresh TEST_ users (owner data not touched). Passed: Add catch button on every active shed card; the inline form opens with date defaulted to today (2026-10-22 in this environment) and fields for birds, kg, age and estimate; live avg updates (800/2000 -> 2.500); cancel closes the form; missing kg or missing birds each show the toast 'Enter birds and total kg' with nothing saved; a valid save shows the toast 'Catch added to shed 2', closes the form, puts the row in the card list (catch count, caught, left, avg wt update) and updates the Catches tab (new date group), results Farm total row (caught 1,100 / kg 2,450 / avg 2.227) and ranking (Shed 2 moves to #1 at 2.500); saving the same shed+birds+kg again shows the toast 'That catch is already saved for this shed' with no duplicate row and the form stays open; the finished batch shows no Add catch buttons; at 390px the form (332px) fits inside the card (358px) with no horizontal scroll (scrollWidth 390). Two minor issues found (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "compute results (server.py ~line 515 and 548)", "issue": "A catch saved with no age is counted as age 0 in the weighted average age. Reproduced: shed 2 catch with no age -> shed Avg age 0.0 and farm Avg age 6.6 (real average of the aged catches is 24). This also skews CAge, EPEF and daily gain. The shed card form makes age optional, so this will happen often. Fix: only include catches that have an age in both the sum and the bird count for avg_age (same for the farm level: weight by birds of aged catches)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ShedsTab AddCatch", "issue": "Cancel (X) only hides the form; typed values stay in state. Reopening shows the old birds/kg, so the user can save a catch they meant to throw away. Found when 'cancel then enter birds only' saved 800/2000 from before the cancel. Fix: reset the form state in the cancel handler.", "selector": "[data-testid^='shed-card-catch-cancel-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/ui_shed_card_catch_setup.py"],
+  "action_items": [
+    "Backend: exclude catches with no age from avg_age weighting (shed and farm level)",
+    "Frontend: reset AddCatch form state on cancel"
+  ],
+  "critical_code_review_comments": [
+    "AddCatch sends actual = kg/birds, so the Catches tab shows ACTUAL 2.50. Fine, but if the user enters an estimate, avg_estimate/est_diff now depend on it. OK.",
+    "After a successful save the form clears birds/kg/estimate but keeps date and age. Reasonable for multiple catches on the same day.",
+    "Backend dedupe key (shed, birds, round(kg,1)) ignores date, so a genuine identical catch on a different day would be rejected. This was intended in earlier iterations, but it's worth confirming with the user."
+  ],
+  "updated_files": ["/app/backend/tests/ui_shed_card_catch_setup.py"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of requested flows (2 minor issues)"},
+  "seed_data_creation": "2 TEST_ users (test_ui_shedcatch_*), each with a farm, an active batch and a closed batch. All deleted afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run REACT_APP_BACKEND_URL=... python backend/tests/ui_shed_card_catch_setup.py. It prints the email, a token (set localStorage pr_token), an active batch id (shed 1 has a 300/450 catch, shed 2 has none) and a closed batch id. Clean up by deleting users whose email matches ^test_ and their user_id docs."
+}
