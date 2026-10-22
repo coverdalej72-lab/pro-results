@@ -4,6 +4,7 @@ import { ImageUp, Loader2, Trash2 } from "lucide-react";
 import { api, errMsg } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader } from "../components/StatCard";
+import Farms from "./Farms";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
@@ -112,6 +113,9 @@ export default function Settings() {
           </div>
         </Card>
         <BackgroundCard />
+      </div>
+      <div className="mt-12" data-testid="settings-farms-section">
+        <Farms />
       </div>
     </div>
   );

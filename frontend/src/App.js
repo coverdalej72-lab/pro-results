@@ -6,7 +6,6 @@ import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
-import Farms from "./pages/Farms";
 import Batches from "./pages/Batches";
 import BatchDetail from "./pages/BatchDetail";
 import Analytics from "./pages/Analytics";
@@ -32,7 +31,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/" element={<Protected><Dashboard /></Protected>} />
-          <Route path="/farms" element={<Protected><Farms /></Protected>} />
+          <Route path="/farms" element={<Navigate to="/settings" replace />} />
           <Route path="/batches" element={<Protected><Batches /></Protected>} />
           <Route path="/batches/:id" element={<Protected><BatchDetail /></Protected>} />
           <Route path="/analytics" element={<Protected><Analytics /></Protected>} />

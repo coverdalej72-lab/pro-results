@@ -1,10 +1,9 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Warehouse, Layers, LineChart, LogOut, Settings } from "lucide-react";
+import { LayoutDashboard, Layers, LineChart, LogOut, Settings } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const NAV = [
   { to: "/", label: "Home", icon: LayoutDashboard, id: "dashboard" },
-  { to: "/farms", label: "Farms", icon: Warehouse, id: "farms" },
   { to: "/batches", label: "Batches", icon: Layers, id: "batches" },
   { to: "/analytics", label: "Analytics", icon: LineChart, id: "analytics" },
   { to: "/settings", label: "Settings", icon: Settings, id: "settings" },
@@ -46,7 +45,7 @@ export default function Layout({ children }) {
         </div>
       </header>
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">{children}</main>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 backdrop-blur-xl border-t border-slate-200 grid grid-cols-5">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 backdrop-blur-xl border-t border-slate-200 grid grid-cols-4">
         {NAV.map((n) => (
           <NavLink
             key={n.to}

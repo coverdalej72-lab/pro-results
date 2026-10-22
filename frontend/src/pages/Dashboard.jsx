@@ -42,7 +42,7 @@ export default function Dashboard() {
       <div>
         <PageHeader eyebrow={`G'day ${user?.name || ""}`.trim()} title="Your farm results" />
         <Empty testId="dashboard-empty" title="Set up your first farm" text="Add your farm and as many sheds as you have. Then place a batch and paste catches straight from the weighbridge email.">
-          <Button onClick={() => nav("/farms")} className="rounded-full bg-[#0F2942]" data-testid="dashboard-add-farm-btn"><Warehouse size={16} /> Add a farm</Button>
+          <Button onClick={() => nav("/settings")} className="rounded-full bg-[#0F2942]" data-testid="dashboard-add-farm-btn"><Warehouse size={16} /> Add a farm</Button>
         </Empty>
       </div>
     );

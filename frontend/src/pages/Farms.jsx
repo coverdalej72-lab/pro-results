@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { api, errMsg, INTEGRATORS } from "../lib/api";
-import { PageHeader, Empty } from "../components/StatCard";
+import { Empty } from "../components/StatCard";
 import { FarmDialog } from "../components/FarmDialog";
 import { Button } from "../components/ui/button";
 
@@ -34,9 +34,13 @@ export default function Farms() {
 
   return (
     <div>
-      <PageHeader eyebrow="Setup" title="Farms & sheds">
-        <Button onClick={openNew} className="rounded-full h-11 bg-[#0F2942] hover:bg-[#173A5E]" data-testid="farms-new-btn"><Plus size={16} /> New farm</Button>
-      </PageHeader>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div>
+          <h2 className="font-display text-2xl font-extrabold text-[#0F2942]">Farms & sheds</h2>
+          <p className="text-sm text-slate-500">Add farms, set sheds and areas, and the CFCR / correct age settings for each farm.</p>
+        </div>
+        <Button onClick={openNew} className="rounded-full h-11 bg-[#0F2942] hover:bg-[#173A5E] w-fit" data-testid="farms-new-btn"><Plus size={16} /> New farm</Button>
+      </div>
       {farms.length === 0 ? (
         <Empty testId="farms-empty" title="No farms yet" text="Add a farm with any number of sheds. Pick Baiada or Inghams so results show the right headline numbers." />
       ) : (
