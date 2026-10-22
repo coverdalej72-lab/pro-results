@@ -15,6 +15,7 @@ import { DailyTab } from "./batch/DailyTab";
 import { FeedTab } from "./batch/FeedTab";
 import { SettlementCard } from "./batch/SettlementCard";
 import { OverlayCharts } from "./OverlayCharts";
+import { Fold } from "./batch/Fold";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Button } from "./ui/button";
 
@@ -106,7 +107,7 @@ export const BatchView = ({ id, embedded = false, eyebrowPrefix = "" }) => {
             <section data-testid="overview-section-results">
               <ResultsTab
                 data={data}
-                sheds={<div data-testid="overview-section-sheds"><h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Sheds</h3><ShedsTab data={data} onChange={load} /></div>}
+                sheds={<div data-testid="overview-section-sheds"><Fold id="sheds" title="Sheds"><ShedsTab data={data} onChange={load} /></Fold></div>}
                 ranking={<ShedRanking data={data} />}
                 feed={<FeedTab data={data} onChange={load} />}
               />

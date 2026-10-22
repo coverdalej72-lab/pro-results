@@ -50,7 +50,6 @@ export const ShedRanking = ({ data, stacked = false }) => {
   const placed = sheds.filter((s) => s.placed > 0);
   return (
     <div data-testid="shed-ranking">
-      <h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Shed ranking</h3>
       <div className={`grid gap-4 ${stacked ? "lg:grid-cols-2 xl:grid-cols-1" : "lg:grid-cols-2"}`}>
         <RankList title="Average weight (kg)" rows={weighed} field="avg_weight" digits={3} unit="" avg={totals.avg_weight} testId="ranking-weight" />
         <RankList title="Liveability" rows={placed} field="liveability_pct" digits={2} unit="%" avg={totals.liveability_pct} testId="ranking-liveability" />

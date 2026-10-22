@@ -3,6 +3,7 @@ import { fmt, fmtInt } from "../../lib/api";
 import { StatCard } from "../StatCard";
 import { OverlayCharts } from "../OverlayCharts";
 import { SettlementCard } from "./SettlementCard";
+import { Fold } from "./Fold";
 
 const diffCls = (v) => (v == null ? "" : v >= 0 ? "text-emerald-700" : "text-red-600");
 
@@ -37,14 +38,14 @@ export const ResultsTab = ({ data, sheds: shedsNode = null, ranking = null, feed
       <div className="grid xl:grid-cols-[1fr_380px] gap-6 items-start">
         <div>{shedsNode}</div>
         <div data-testid="overview-settlement">
-          <h3 className="font-display text-xl font-bold text-[#0F2942] mb-3">Settlement summary</h3>
-          <SettlementCard data={data} />
+          <Fold id="settlement" title="Settlement summary"><SettlementCard data={data} /></Fold>
         </div>
       </div>
 
+      <Fold id="ranking" title="Shed ranking & charts">
       <div className="grid xl:grid-cols-2 gap-6 items-start">
         <div>{ranking}</div>
-        <div className="grid md:grid-cols-2 gap-4 xl:pt-10">
+        <div className="grid md:grid-cols-2 gap-4">
           <ChartBox title="Avg weight by shed" testId="chart-shed-weights">
           <ResponsiveContainer>
             <BarChart data={shedChart}>
@@ -75,8 +76,10 @@ export const ResultsTab = ({ data, sheds: shedsNode = null, ranking = null, feed
           </ChartBox>
         </div>
       </div>
+      </Fold>
 
       <div className="grid 2xl:grid-cols-2 gap-6 items-start">
+      <Fold id="shed-table" title="Shed table">
       <div className="overflow-x-auto rounded-2xl border bg-white">
         <table className="w-full text-xs" data-testid="results-shed-table">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
@@ -116,14 +119,13 @@ export const ResultsTab = ({ data, sheds: shedsNode = null, ranking = null, feed
           </tbody>
         </table>
       </div>
-        {feed && <div data-testid="overview-section-feed">{feed}</div>}
+      </Fold>
+        {feed && <div data-testid="overview-section-feed"><Fold id="feed" title="Feed">{feed}</Fold></div>}
       </div>
 
-      <div>
-        <h3 className="font-display text-xl font-bold text-[#0F2942] mb-1">This batch vs the last 12 months</h3>
-        <p className="text-sm text-slate-500 mb-4">Gold line is this batch, overlaid on every batch on this farm placed in the last 12 months.</p>
+      <Fold id="overlay" title="This batch vs the last 12 months" sub="Gold line is this batch, overlaid on every batch on this farm placed in the last 12 months.">
         <OverlayCharts batchId={data.batch.id} />
-      </div>
+      </Fold>
     </div>
   );
 };
