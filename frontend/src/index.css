@@ -197,6 +197,7 @@ html.dark .recharts-cartesian-grid line { stroke: var(--line); }
 html.dark .recharts-cartesian-axis-tick-value, html.dark .recharts-legend-item-text { fill: #94a3b8; color: #94a3b8 !important; }
 html.dark .recharts-default-tooltip { background-color: var(--surface) !important; border-color: var(--line) !important; }
 html.dark input, html.dark select, html.dark textarea { color: #e2e8f0; }
+html.dark ::placeholder { color: #64748b; }
 
 @layer base {
   [data-debug-wrapper="true"] {

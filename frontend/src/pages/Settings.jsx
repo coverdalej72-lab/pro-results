@@ -48,9 +48,9 @@ const ThemeCard = () => {
         {THEMES.map(([v, l, c1, c2]) => (
           <button key={v} type="button" onClick={() => pick({ theme: v })} data-testid={`settings-theme-${v}`}
             className={`relative rounded-xl border-2 p-3 text-left transition-colors ${theme === v ? "border-[#D4AF37]" : "border-slate-200 hover:border-slate-300"}`}>
-            <div className="flex h-10 rounded-lg overflow-hidden mb-2"><span className="flex-[3]" style={{ background: c1 }} /><span className="flex-1" style={{ background: c2 }} /></div>
-            <div className="text-sm font-semibold text-slate-700">{l}</div>
-            {theme === v && <Check size={16} className="absolute top-2 right-2 text-white" />}
+            <div className="flex h-10 rounded-lg overflow-hidden mb-2 ring-1 ring-white/20"><span className="flex-[3]" style={{ background: c1 }} /><span className="flex-1" style={{ background: c2 }} /></div>
+            <div className="text-sm font-semibold text-slate-700 leading-tight min-h-[2.5rem]">{l}</div>
+            {theme === v && <Check size={14} className="absolute top-1.5 right-1.5 rounded-full bg-white text-[#0F2942] p-0.5 w-5 h-5 shadow" />}
           </button>
         ))}
       </div>
